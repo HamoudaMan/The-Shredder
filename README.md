@@ -12,6 +12,8 @@ Interactive guitar fretboard to master scales, positions and chords through scal
 - Accords de la gamme (triades → 11e) avec chiffrage romain ; un clic allume l'accord et montre les tensions disponibles.
 - Mémo des formules d'accords, avec le « pourquoi » de chaque accord.
 - Presets de styles (blues, jazz, pop, R&B, soul, trap soul, rock) avec progression jouable.
+- Formes d'accords jouables avec doigtés (P, 1–4) et progressions d'accords par style de jeu.
+- Export MIDI des progressions (fichier .mid, un accord par mesure, à glisser dans Ableton ou Logic).
 - Son de guitare synthétisé au clic (aucun sample).
 
 ## Lancer en local
@@ -38,6 +40,7 @@ index.html            page
 styles/main.css       thème
 src/theory/           théorie pure (notes, gammes, accords, positions) — testée
 src/audio/guitar.js   son (Karplus-Strong)
+src/export/midi.js    export .mid (écrit à la main, sans librairie)
 src/data/styles.js    presets de styles
 src/ui/fretboard.js   dessin du manche (SVG)
 src/app.js            état + interface

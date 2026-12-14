@@ -197,7 +197,7 @@ select {
 .step { display: grid; padding: 6px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; font-weight: 700; text-align: left; }
 .step small { font-size: 11px; color: var(--accent-2); }
 .step.now { border-color: var(--accent); color: var(--accent); }
-.progression .action { justify-self: start; }
+.prog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .detail-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .voicing-nav { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
