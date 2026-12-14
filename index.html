@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0d0b12" />
+    <title>The Shredder · le manche par les degrés</title>
+    <meta name="description" content="Manche de guitare interactif : gammes, positions, accords et degrés. Jazz, blues, R&B, soul…" />
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Russo+One&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="" width="40" height="40" />
+        <div>
+          <h1>The Shredder</h1>
+          <p>Le manche, par les degrés</p>
+        </div>
+      </div>
+      <nav class="styles" id="styles" aria-label="Styles"></nav>
+    </header>
+
+    <main>
+      <section class="panel controls" aria-label="Réglages">
+        <div class="control">
+          <span class="control-label">Tonalité</span>
+          <div class="chips roots" id="roots"></div>
+        </div>
+        <div class="control-row">
+          <label class="control">
+            <span class="control-label">Gamme</span>
+            <select id="scale"></select>
+          </label>
+          <div class="control">
+            <span class="control-label">Afficher</span>
+            <div class="segmented" id="labelMode">
+              <button data-value="degree">Degrés</button>
+              <button data-value="interval">Intervalles</button>
+              <button data-value="note">Notes</button>
+            </div>
+          </div>
+          <label class="control switch">
+            <input type="checkbox" id="colorByFunction" />
+            <span class="track"><span class="thumb"></span></span>
+            <span>Couleurs par fonction</span>
+          </label>
+        </div>
+        <div class="control-row">
+          <div class="control">
+            <span class="control-label">Positions</span>
+            <div class="segmented small" id="system">
+              <button data-value="caged">CAGED</button>
+              <button data-value="3nps">3 notes / corde</button>
+            </div>
+          </div>
+          <div class="chips positions" id="positions"></div>
+          <button class="action" id="playScale" title="Jouer la gamme">▶ Jouer la gamme</button>
+        </div>
+        <p class="scale-why" id="scaleWhy"></p>
+      </section>
+
+      <section class="panel board" aria-label="Manche">
+        <div class="board-head">
+          <h2 id="boardTitle"></h2>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="fretboard-scroll">
+          <div id="fretboard"></div>
+        </div>
+        <p class="hint">Touche une note pour l’entendre. Clique un accord pour l’allumer sur le manche.</p>
+      </section>
+
+      <div class="columns">
+        <section class="panel chords" aria-label="Accords de la gamme">
+          <div class="panel-head">
+            <h2>Accords de la gamme</h2>
+            <div class="segmented small" id="level">
+              <button data-value="triad">Triades</button>
+              <button data-value="seventh">7e</button>
+              <button data-value="ninth">9e</button>
+              <button data-value="eleventh">11e</button>
+            </div>
+          </div>
+          <div class="chord-grid" id="chordGrid"></div>
+          <div class="chord-detail" id="chordDetail"></div>
+          <div class="progression" id="progression"></div>
+        </section>
+
+        <aside class="panel memo" aria-label="Mémo des accords">
+          <div class="panel-head">
+            <h2>Mémo : construire un accord</h2>
+          </div>
+          <p class="memo-intro">Chaque accord = une fondamentale + des intervalles. Clique une formule pour la voir sur le manche.</p>
+          <div id="memo"></div>
+          <details class="interval-table">
+            <summary>Les intervalles en cases</summary>
+            <div id="intervalTable"></div>
+          </details>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="footer">The Shredder · V1 · fait pour apprendre le <em>pourquoi</em>.</footer>
+
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
