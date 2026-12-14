@@ -56,7 +56,7 @@ export const STYLES = [
   {
     id: 'trapsoul',
     name: 'Trap soul',
-    root: 4, // E (C#m-like moods often in E minor)
+    root: 4, // E
     scale: 'aeolian',
     level: 'ninth',
     progressionName: 'i9 – iv9 – ♭VImaj9 – ♭VII',
