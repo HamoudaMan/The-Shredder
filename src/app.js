@@ -46,13 +46,24 @@ const DEFAULT_STATE = {
   chord: null, // { kind: 'diatonic', degree } | { kind: 'memo', typeId, root: rootIndex-like note }
   style: null,
 };
-const state = { ...DEFAULT_STATE, ...JSON.parse(localStorage.getItem('shredder') || '{}') };
+function loadSaved() {
+  try {
+    return JSON.parse(localStorage.getItem('shredder') || '{}');
+  } catch {
+    return {};
+  }
+}
+const state = { ...DEFAULT_STATE, ...loadSaved() };
 if (!SCALES[state.scale]) Object.assign(state, DEFAULT_STATE);
 
 function set(patch) {
   Object.assign(state, patch);
   const { chord, ...saved } = state;
-  localStorage.setItem('shredder', JSON.stringify(saved));
+  try {
+    localStorage.setItem('shredder', JSON.stringify(saved));
+  } catch {
+    // Storage unavailable (private mode, sandbox): the app still works.
+  }
   render();
 }
 
