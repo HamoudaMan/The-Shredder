@@ -15,6 +15,7 @@ import { CHORD_TYPES, LEVELS, diatonicChords, chordFromType } from './theory/cho
 import { scaleNotesOnNeck, notesOnNeck, scalePositions, cellKey } from './theory/fretboard.js';
 import { STYLES, PROGRESSIONS } from './data/styles.js';
 import { findVoicings } from './theory/voicings.js';
+import { chordsToMidi, download } from './export/midi.js';
 import { playNote, strum, sequence } from './audio/guitar.js';
 import { createFretboard } from './ui/fretboard.js';
 
@@ -358,7 +359,10 @@ function renderProgression() {
            <div class="prog-steps">${chords
              .map((c, i) => `<button class="step" data-step="${i}">${c ? `<small>${c.roman}</small>${c.name}` : '—'}</button>`)
              .join('')}</div>
-           <button class="action" data-play-prog>${playing ? '■ Stop' : '▶ Jouer la progression'}</button>`
+           <div class="prog-actions">
+             <button class="action" data-play-prog>${playing ? '■ Stop' : '▶ Jouer la progression'}</button>
+             <button class="ghost-btn" data-export-midi>⬇ Exporter en MIDI</button>
+           </div>`
         : ''
     }`;
 }
@@ -459,6 +463,23 @@ function togglePlayProgression() {
   step();
 }
 
+/** Export the progression as a .mid file, with the same voicings as playback. */
+function exportMidi() {
+  const prog = currentProgression();
+  const style = currentStyle();
+  let target = 5;
+  const chords = progressionChords(prog)
+    .filter(Boolean)
+    .map((c) => {
+      const v = findVoicings(c, style ? style.voicing || style.id : null, target)[0];
+      if (v) target = v.avgFret;
+      return { name: c.name, midis: v ? v.played.map((n) => n.midi) : chordVoicing(c) };
+    });
+  const key = ROOTS[state.root].name.replace('♯', '#').replace('♭', 'b');
+  const title = `${key} ${prog.name}${style ? ` (${style.name})` : ''}`;
+  download(chordsToMidi(chords, { title }), `the-shredder-${key}-${prog.id}${style ? `-${style.id}` : ''}.mid`);
+}
+
 function stopProgression() {
   if (playing) togglePlayProgression();
 }
@@ -532,6 +553,7 @@ document.addEventListener('click', (e) => {
     set({ voicingIndex: (state.voicingIndex + Number(d.voicing) + count) % count });
     playChord();
   } else if ('playProg' in d) togglePlayProgression();
+  else if ('exportMidi' in d) exportMidi();
   else if ('step' in d) {
     stopProgression();
     const c = progressionChords(currentProgression())[Number(d.step)];
