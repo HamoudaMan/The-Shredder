@@ -82,8 +82,8 @@ main {
 .control-row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; }
 .control-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 
-.chips, .styles { display: flex; flex-wrap: wrap; gap: 6px; }
-.chips button, .styles button, .segmented button {
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button, .segmented button {
   border: 1px solid var(--line);
   background: var(--panel-2);
   padding: 7px 12px;
@@ -91,8 +91,8 @@ main {
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
-.chips button:hover, .styles button:hover, .segmented button:hover { border-color: #4a4160; }
-.chips button.on, .styles button.on {
+.chips button:hover, .segmented button:hover { border-color: #4a4160; }
+.chips button.on {
   background: linear-gradient(90deg, #7cff4f26, #a95cff33);
   border-color: var(--accent-2);
 }
@@ -155,6 +155,9 @@ select {
 .marker.ghost { opacity: 0.7; }
 .marker.outside circle { stroke: #fff; stroke-width: 2; stroke-dasharray: 3 3; }
 .marker.faded { opacity: 0.12; }
+.marker.muted { cursor: default; }
+.marker.muted circle { fill: none; stroke: none; }
+.marker.muted text { fill: #ff6b6b; font-size: 18px; }
 .marker:hover circle { stroke: #fff; }
 .marker.pulse circle { animation: pulse 0.5s ease-out; }
 @keyframes pulse { from { stroke-width: 9; stroke: #fff; } to { stroke-width: 2; } }
@@ -187,11 +190,22 @@ select {
 .tone small { color: var(--muted); font-size: 11px; }
 .why { color: var(--muted); font-size: 14px; line-height: 1.5; }
 
-.progression:not(:empty) { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-.progression h3 { font-size: 15px; }
-.prog-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-.step { padding: 6px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; font-weight: 600; }
+.progression { display: grid; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.progression h3 { font-size: 17px; }
+.progression .why { margin: 0; }
+.prog-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.step { display: grid; padding: 6px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; font-weight: 700; text-align: left; }
+.step small { font-size: 11px; color: var(--accent-2); }
 .step.now { border-color: var(--accent); color: var(--accent); }
+.progression .action { justify-self: start; }
+
+.detail-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.voicing-nav { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.voicing-nav .ghost-btn { padding: 5px 10px; }
+.finger-guide { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.finger-guide li { display: grid; grid-template-columns: 28px 92px 1fr; gap: 8px; align-items: center; font-size: 14px; }
+.finger-guide b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); }
+.finger-guide li > span:nth-child(2) { color: var(--muted); }
 
 /* ---------- Memo ---------- */
 .memo-intro { margin: 0 0 8px; color: var(--muted); font-size: 14px; }

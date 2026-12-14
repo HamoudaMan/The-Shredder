@@ -74,7 +74,7 @@ export function createFretboard(container, onNoteClick) {
 
   layer.addEventListener('click', (e) => {
     const g = e.target.closest('.marker');
-    if (!g) return;
+    if (!g || g.dataset.midi === '') return;
     g.classList.remove('pulse');
     void g.getBBox(); // restart the animation
     g.classList.add('pulse');
@@ -85,7 +85,15 @@ export function createFretboard(container, onNoteClick) {
    * markers: [{ string, fret, midi, text, color, title, style }]
    * style: 'full' | 'ghost' (scale note not in the chord) | 'faded' (outside position) | 'outside' (chord note outside the scale)
    */
-  return function draw(markers) {
+  /** Scroll the neck (on small screens) so that a fret is centred. */
+  function focus(fret) {
+    const scroller = container.parentElement;
+    if (scroller.scrollWidth <= scroller.clientWidth) return;
+    const x = (noteX(fret) / W) * svg.clientWidth;
+    scroller.scrollTo({ left: x - scroller.clientWidth / 2, behavior: 'smooth' });
+  }
+
+  function draw(markers) {
     layer.replaceChildren(
       ...markers.map((m) => {
         const g = svgEl('g', {
@@ -102,5 +110,7 @@ export function createFretboard(container, onNoteClick) {
         return g;
       }),
     );
-  };
+  }
+
+  return { draw, focus };
 }

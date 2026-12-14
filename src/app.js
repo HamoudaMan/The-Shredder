@@ -13,7 +13,8 @@ import {
 import { SCALES, SCALE_ORDER } from './theory/scales.js';
 import { CHORD_TYPES, LEVELS, diatonicChords, chordFromType } from './theory/chords.js';
 import { scaleNotesOnNeck, notesOnNeck, scalePositions, cellKey } from './theory/fretboard.js';
-import { STYLES } from './data/styles.js';
+import { STYLES, PROGRESSIONS } from './data/styles.js';
+import { findVoicings } from './theory/voicings.js';
 import { playNote, strum, sequence } from './audio/guitar.js';
 import { createFretboard } from './ui/fretboard.js';
 
@@ -43,8 +44,13 @@ const DEFAULT_STATE = {
   system: 'caged',
   position: null,
   level: 'seventh',
-  chord: null, // { kind: 'diatonic', degree } | { kind: 'memo', typeId, root: rootIndex-like note }
+  chord: null, // { kind: 'diatonic', degree } | { kind: 'memo', typeId, root }
+  chordView: 'shape', // 'shape' = one playable voicing, 'all' = every chord tone on the neck
+  showFingers: true,
+  voicingIndex: 0,
+  voicingTarget: 5, // fret the chosen voicing should stay close to
   style: null,
+  progression: null,
 };
 function loadSaved() {
   try {
@@ -54,7 +60,7 @@ function loadSaved() {
   }
 }
 const state = { ...DEFAULT_STATE, ...loadSaved() };
-if (!SCALES[state.scale]) Object.assign(state, DEFAULT_STATE);
+if (!SCALES[state.scale] || (state.style && !STYLES.some((s) => s.id === state.style))) Object.assign(state, DEFAULT_STATE);
 
 function set(patch) {
   Object.assign(state, patch);
@@ -89,8 +95,41 @@ function currentPositions() {
   return scalePositions(state.root, state.scale, state.system);
 }
 
+const currentStyle = () => STYLES.find((s) => s.id === state.style) || null;
+const currentProgression = () => PROGRESSIONS.find((p) => p.id === state.progression) || null;
+
+function voicingsFor(chord) {
+  const style = currentStyle();
+  return findVoicings(chord, style ? style.voicing || style.id : null, state.voicingTarget);
+}
+
+/** The voicing shown for the selected chord, or null when we show all its notes. */
+function currentVoicing(chord) {
+  if (!chord || state.chordView !== 'shape') return null;
+  const list = voicingsFor(chord);
+  return list.length ? { ...list[state.voicingIndex % list.length], index: state.voicingIndex % list.length, count: list.length } : null;
+}
+
+let lastFocused = null;
+let lastVoicingFret = null; // where the last voicing was, to move smoothly to the next chord
+
+/** Select a chord and play it, staying near the previous voicing. */
+function selectChord(ref) {
+  const position = state.position === null ? null : currentPositions()[state.position];
+  const target = lastVoicingFret ?? (position ? (position.minFret + position.maxFret) / 2 : 5);
+  set({ chord: ref, voicingIndex: 0, voicingTarget: target });
+  playChord();
+}
+
+function playChord() {
+  const chord = selectedChord();
+  if (!chord) return;
+  const v = currentVoicing(chord) || voicingsFor(chord)[0];
+  strum(v ? v.played.map((n) => n.midi) : chordVoicing(chord));
+}
+
 // ---------- Fretboard ----------
-const drawFretboard = createFretboard($('fretboard'), (midi) => playNote(midi));
+const fretboard = createFretboard($('fretboard'), (midi) => playNote(midi));
 
 function displayText(label, note) {
   if (state.labelMode === 'note') return noteName(note);
@@ -104,8 +143,31 @@ function colorFor(label) {
   return fn === 'root' ? 'var(--root)' : 'var(--fifth)';
 }
 
+const FINGER_NAMES = { T: 'Pouce', 1: 'Index', 2: 'Majeur', 3: 'Annulaire', 4: 'Auriculaire', 0: 'À vide' };
+const STRING_NAMES = ['Mi grave', 'La', 'Ré', 'Sol', 'Si', 'Mi aigu'];
+const fingerText = (f) => (f === 'T' ? 'P' : f === '0' ? '○' : f);
+
+function voicingMarkers(chord, voicing) {
+  const noteOf = (label) => chord.notes.find((n) => n.label === label).note;
+  return voicing.notes.map((n) => {
+    if (n.muted) return { string: n.string, fret: 0, midi: '', text: '×', color: 'transparent', style: 'muted', title: `${STRING_NAMES[n.string]} : ne pas jouer` };
+    const note = noteOf(n.label);
+    return {
+      string: n.string,
+      fret: n.fret,
+      midi: n.midi,
+      text: state.showFingers ? fingerText(n.finger) : displayText(n.label, note),
+      color: colorFor(n.label),
+      style: 'full',
+      title: `${FINGER_NAMES[n.finger]} · ${noteName(note)} · ${prettyInterval(n.label)}`,
+    };
+  });
+}
+
 function renderFretboard(chord) {
   const keyRoot = ROOTS[state.root];
+  const voicing = currentVoicing(chord);
+  if (voicing) lastVoicingFret = voicing.avgFret;
   const position = state.position === null ? null : currentPositions()[state.position];
   const inPosition = (n) =>
     !position || position.cells.has(cellKey(n)) || (n.outside && n.fret >= position.minFret && n.fret <= position.maxFret);
@@ -118,7 +180,7 @@ function renderFretboard(chord) {
     ? notesOnNeck(chord.notes.filter((n) => !scalePcs.has(pitchClass(n.note)))).map((n) => ({ ...n, outside: true }))
     : [];
 
-  const markers = [...scaleNotes, ...outside].map((n) => {
+  const markers = voicing ? voicingMarkers(chord, voicing) : [...scaleNotes, ...outside].map((n) => {
     const chordTone = chordPcs.get(mod12(n.midi));
     let label, style;
     if (chord && chordTone) {
@@ -144,7 +206,11 @@ function renderFretboard(chord) {
       title: `${noteName(note)} · ${prettyInterval(label)}${chord ? ` de ${chord.name}` : ''}`,
     };
   });
-  drawFretboard(markers);
+  fretboard.draw(markers);
+  if (voicing && voicing.notes !== lastFocused) {
+    lastFocused = voicing.notes;
+    fretboard.focus(voicing.avgFret);
+  }
 
   $('boardTitle').textContent = chord
     ? `${chord.name} dans ${noteName(keyRoot)} ${SCALES[state.scale].name.toLowerCase()}`
@@ -164,10 +230,6 @@ function renderControls() {
   $('roots').innerHTML = ROOTS.map(
     (r, i) => `<button data-root="${i}" class="${i === state.root ? 'on' : ''}">${r.name}</button>`,
   ).join('');
-
-  $('styles').innerHTML =
-    `<button data-style="" class="${state.style ? '' : 'on'}">Libre</button>` +
-    STYLES.map((s) => `<button data-style="${s.id}" class="${state.style === s.id ? 'on' : ''}">${s.name}</button>`).join('');
 
   for (const id of ['labelMode', 'system', 'level']) {
     for (const b of $(id).querySelectorAll('button')) b.classList.toggle('on', b.dataset.value === state[id]);
@@ -206,11 +268,32 @@ function renderChords(chord) {
     $('chordDetail').innerHTML = `<p class="muted">Choisis un accord pour voir ses notes, sa formule et les tensions disponibles (en contour sur le manche).</p>`;
   } else {
     const type = chord.typeId && CHORD_TYPES.find((t) => t.id === chord.typeId);
+    const voicing = currentVoicing(chord);
+    const hasShapes = voicingsFor(chord).length > 0;
     $('chordDetail').innerHTML = `
       <div class="detail-head">
         <h3>${chord.name}</h3>
         <button class="action" data-play-chord>▶ Écouter</button>
         <button class="ghost-btn" data-clear-chord>✕ Revenir à la gamme</button>
+      </div>
+      <div class="detail-tools">
+        <div class="segmented small">
+          <button data-view="shape" class="${state.chordView === 'shape' ? 'on' : ''}" ${hasShapes ? '' : 'disabled'}>Forme à jouer</button>
+          <button data-view="all" class="${state.chordView === 'all' ? 'on' : ''}">Toutes les notes</button>
+        </div>
+        ${
+          voicing
+            ? `<div class="segmented small">
+                 <button data-fingers="1" class="${state.showFingers ? 'on' : ''}">Doigts</button>
+                 <button data-fingers="0" class="${state.showFingers ? '' : 'on'}">Degrés</button>
+               </div>
+               <div class="voicing-nav">
+                 <button class="ghost-btn" data-voicing="-1" aria-label="Forme précédente">◀</button>
+                 <span>Forme ${voicing.index + 1} / ${voicing.count}</span>
+                 <button class="ghost-btn" data-voicing="1" aria-label="Forme suivante">▶</button>
+               </div>`
+            : ''
+        }
       </div>
       <div class="tone-row">${chord.notes
         .map(
@@ -219,18 +302,65 @@ function renderChords(chord) {
             <small>${prettyInterval(intervalBetween(keyRoot, n.note))} de la gamme</small></div>`,
         )
         .join('')}</div>
+      ${voicing ? fingerGuide(chord, voicing) : ''}
+      ${!hasShapes ? '<p class="muted">Pas encore de forme enregistrée pour cet accord : toutes ses notes sont affichées.</p>' : ''}
       ${type ? `<p class="why">${type.why}</p>` : ''}`;
   }
 
-  const style = STYLES.find((s) => s.id === state.style);
-  $('progression').innerHTML = style
-    ? `<h3>${style.name} · ${style.progressionName}</h3>
-       <p class="why">${style.tip}</p>
-       <div class="prog-steps">${progressionChords(style)
-         .map((c, i) => `<span class="step" data-step="${i}">${c ? c.name : '?'}</span>`)
-         .join('')}</div>
-       <button class="action" data-play-prog>${playing ? '■ Stop' : '▶ Jouer la progression'}</button>`
-    : '';
+  renderProgression();
+}
+
+/** "Which finger goes where", grouped by finger (a finger on several strings = barre). */
+function fingerGuide(chord, voicing) {
+  const noteOf = (label) => chord.notes.find((n) => n.label === label).note;
+  const order = ['T', '1', '2', '3', '4', '0'];
+  const rows = order
+    .map((f) => {
+      const notes = voicing.played.filter((n) => n.finger === f);
+      if (!notes.length) return '';
+      const what = notes
+        .map((n) => `<span style="color:${colorFor(n.label)}">${noteName(noteOf(n.label))} (${prettyInterval(n.label)})</span> sur ${STRING_NAMES[n.string]}`)
+        .join(', ');
+      const where = f === '0' ? '' : notes.length > 1 && f === '1' ? `barré case ${notes[0].fret} : ` : `case ${notes.map((n) => n.fret).join(' et ')} : `;
+      return `<li><b>${fingerText(f)}</b><span>${FINGER_NAMES[f]}</span><span>${where}${what}</span></li>`;
+    })
+    .join('');
+  const muted = voicing.notes.filter((n) => n.muted).map((n) => STRING_NAMES[n.string]);
+  return `<ul class="finger-guide">${rows}${
+    muted.length ? `<li><b>×</b><span>Ne pas jouer</span><span>${muted.join(', ')}</span></li>` : ''
+  }</ul>`;
+}
+
+function renderProgression() {
+  const style = currentStyle();
+  const prog = currentProgression();
+  const chords = prog ? progressionChords(prog) : [];
+  $('progression').innerHTML = `
+    <h3>Progressions d'accords</h3>
+    <div class="control">
+      <span class="control-label">Style de jeu</span>
+      <div class="chips">
+        <button data-style="" class="${style ? '' : 'on'}">Libre</button>
+        ${STYLES.map((s) => `<button data-style="${s.id}" class="${state.style === s.id ? 'on' : ''}">${s.name}</button>`).join('')}
+      </div>
+    </div>
+    ${style ? `<p class="why">${style.tip}</p>` : ''}
+    <label class="control">
+      <span class="control-label">Progression (dans la tonalité de ${ROOTS[state.root].name})</span>
+      <select id="progressionSelect">
+        <option value="">Choisir une progression…</option>
+        ${PROGRESSIONS.map((p) => `<option value="${p.id}" ${p.id === state.progression ? 'selected' : ''}>${p.name} · ${SCALES[p.scale].name}</option>`).join('')}
+      </select>
+    </label>
+    ${
+      prog
+        ? `<p class="why">${prog.note}</p>
+           <div class="prog-steps">${chords
+             .map((c, i) => `<button class="step" data-step="${i}">${c ? `<small>${c.roman}</small>${c.name}` : '—'}</button>`)
+             .join('')}</div>
+           <button class="action" data-play-prog>${playing ? '■ Stop' : '▶ Jouer la progression'}</button>`
+        : ''
+    }`;
 }
 
 function renderMemo() {
@@ -304,9 +434,9 @@ function playScale() {
   sequence([...new Set(midis)].sort((a, b) => a - b));
 }
 
-function progressionChords(style) {
+function progressionChords(prog) {
   const chords = familyChords();
-  return style.progression.map((d) => chords.find((c) => c.degreeLabel === d));
+  return prog.steps.map((d) => chords.find((c) => c.degreeLabel === d));
 }
 
 let playing = null;
@@ -316,21 +446,21 @@ function togglePlayProgression() {
     playing = null;
     return render();
   }
-  const style = STYLES.find((s) => s.id === state.style);
-  const chords = progressionChords(style);
+  const chords = progressionChords(currentProgression());
   let i = 0;
   const step = () => {
-    const c = chords[i % chords.length];
-    if (c) {
-      strum(chordVoicing(c));
-      state.chord = { kind: 'diatonic', degree: c.degreeLabel };
-    }
-    playing = setTimeout(step, 1600);
-    render();
-    document.querySelector(`[data-step="${i % chords.length}"]`)?.classList.add('now');
+    const n = i % chords.length;
+    const c = chords[n];
+    playing = setTimeout(step, 1800);
+    if (c) selectChord({ kind: 'diatonic', degree: c.degreeLabel });
+    document.querySelector(`[data-step="${n}"]`)?.classList.add('now');
     i++;
   };
   step();
+}
+
+function stopProgression() {
+  if (playing) togglePlayProgression();
 }
 
 // ---------- Events ----------
@@ -345,7 +475,14 @@ $('scale').innerHTML = [...new Set(SCALE_ORDER.map((id) => SCALES[id].family))]
 $('scale').addEventListener('change', (e) => {
   const scale = e.target.value;
   const system = SCALES[scale].intervals.length === 7 ? state.system : 'caged';
-  set({ scale, system, position: null, chord: null, style: null });
+  stopProgression();
+  set({ scale, system, position: null, chord: null, progression: null });
+});
+$('progression').addEventListener('change', (e) => {
+  if (e.target.id !== 'progressionSelect') return;
+  const prog = PROGRESSIONS.find((p) => p.id === e.target.value);
+  stopProgression();
+  set(prog ? { progression: prog.id, scale: prog.scale, system: 'caged', position: null, chord: null } : { progression: null });
 });
 $('colorByFunction').addEventListener('change', (e) => set({ colorByFunction: e.target.checked }));
 $('playScale').addEventListener('click', playScale);
@@ -365,32 +502,40 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button, .step');
   if (!t) return;
   const d = t.dataset;
-  if ('root' in d) set({ root: Number(d.root), position: null, chord: null });
-  else if ('pos' in d) set({ position: d.pos === '' ? null : Number(d.pos) });
+  if ('root' in d) {
+    stopProgression();
+    set({ root: Number(d.root), position: null, chord: null });
+  } else if ('pos' in d) set({ position: d.pos === '' ? null : Number(d.pos) });
   else if ('style' in d) {
     const style = STYLES.find((s) => s.id === d.style);
-    if (playing) togglePlayProgression();
-    set(style ? { style: style.id, root: style.root, scale: style.scale, level: style.level, system: 'caged', position: null, chord: null } : { style: null });
+    const prog = style && PROGRESSIONS.find((p) => p.id === style.progression);
+    stopProgression();
+    set(
+      style
+        ? { style: style.id, level: style.level, progression: prog.id, scale: prog.scale, system: 'caged', position: null, chord: null }
+        : { style: null },
+    );
   } else if ('degree' in d) {
     const same = state.chord?.kind === 'diatonic' && state.chord.degree === d.degree;
-    set({ chord: same ? null : { kind: 'diatonic', degree: d.degree } });
-    const chord = selectedChord();
-    if (chord) strum(chordVoicing(chord));
+    if (same) set({ chord: null });
+    else selectChord({ kind: 'diatonic', degree: d.degree });
   } else if ('type' in d) {
     // Build the formula on the selected chord's root, or on the key root.
     const root = selectedChord()?.root || ROOTS[state.root];
-    set({ chord: { kind: 'memo', typeId: d.type, root } });
-    strum(chordVoicing(selectedChord()));
-  } else if ('playChord' in d) strum(chordVoicing(selectedChord()));
+    selectChord({ kind: 'memo', typeId: d.type, root });
+  } else if ('playChord' in d) playChord();
   else if ('clearChord' in d) set({ chord: null });
-  else if ('playProg' in d) togglePlayProgression();
+  else if ('view' in d) set({ chordView: d.view });
+  else if ('fingers' in d) set({ showFingers: d.fingers === '1' });
+  else if ('voicing' in d) {
+    const count = voicingsFor(selectedChord()).length;
+    set({ voicingIndex: (state.voicingIndex + Number(d.voicing) + count) % count });
+    playChord();
+  } else if ('playProg' in d) togglePlayProgression();
   else if ('step' in d) {
-    const c = progressionChords(STYLES.find((s) => s.id === state.style))[Number(d.step)];
-    if (c) {
-      set({ chord: { kind: 'diatonic', degree: c.degreeLabel } });
-      strum(chordVoicing(c));
-    }
+    stopProgression();
+    const c = progressionChords(currentProgression())[Number(d.step)];
+    if (c) selectChord({ kind: 'diatonic', degree: c.degreeLabel });
   }
 });
-
 render();
