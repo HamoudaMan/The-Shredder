@@ -61,10 +61,11 @@ function scalePitches(pcs, from, to) {
  * when it would fall below the window on the next string (stretch).
  * This gives the classic "box" shapes (pentatonic boxes, CAGED patterns).
  */
-function windowPattern(pcs, lo, hi) {
+function windowPattern(pcs, from, hi) {
+  const lo = Math.max(from, 0); // nothing below the open strings
   const cells = [];
   const first = TUNING[0].midi;
-  let pitches = scalePitches(pcs, first + Math.max(lo, 0), TUNING[5].midi + FRET_COUNT);
+  let pitches = scalePitches(pcs, first + lo, TUNING[5].midi + FRET_COUNT);
   let i = 0;
   for (let string = 0; string < 6 && i < pitches.length; string++) {
     const open = TUNING[string].midi;
@@ -100,29 +101,19 @@ function threeNpsPattern(pcs, startMidi) {
   return cells;
 }
 
-/** CAGED name of a position from where its roots sit. */
-function cagedName(cells, rootPc) {
-  const roots = cells.filter((c) => mod12(c.midi) === rootPc);
-  if (!roots.length) return '';
-  const lowest = roots.reduce((a, b) => (a.string < b.string ? a : b));
-  const onString = cells.filter((c) => c.string === lowest.string);
-  const isLastOnString = onString[onString.length - 1].midi === lowest.midi;
-  if (lowest.string === 0) return isLastOnString ? 'G' : 'E';
-  if (lowest.string === 1) return isLastOnString ? 'C' : 'A';
-  if (lowest.string === 2) return 'D';
-  return '';
-}
+// CAGED form of shapes 1 to 5. Shape 1 has its lowest root on the low E string, then they go up the neck.
+const CAGED = ['E', 'D', 'C', 'A', 'G'];
 
 /**
  * The positions of a scale.
  * system = 'caged' (5 box positions) or '3nps' (one per scale degree, 7-note scales).
- * Each position: { id, label, minFret, maxFret, cells: Set<"string:fret"> }.
+ * Each position: { id, label, minFret, maxFret, cells: Set<"string:fret">, path }.
+ * `cells` may also hold the same shape an octave higher; `path` is one shape, low to high.
  */
 export function scalePositions(rootIndex, scaleId, system = 'caged') {
   const root = ROOTS[rootIndex];
   const scale = SCALES[scaleId];
   const pcs = new Set(scale.intervals.map((l) => pitchClass(transpose(root, l))));
-  const rootPc = pitchClass(root);
   const lowE = TUNING[0].midi;
   const positions = [];
 
@@ -134,11 +125,11 @@ export function scalePositions(rootIndex, scaleId, system = 'caged') {
     });
   } else {
     const pent = referencePentatonic(scale);
-    const pentPcs = pent.intervals.map((l) => pitchClass(transpose(root, l)));
-    const anchors = pentPcs.map((pc) => mod12(pc - lowE)).sort((a, b) => a - b);
-    anchors.forEach((a) => {
+    // Shape n starts on the nth note of the pentatonic, on the low E string.
+    const anchors = pent.intervals.map((l) => mod12(pitchClass(transpose(root, l)) - lowE));
+    anchors.forEach((a, i) => {
       const cells = windowPattern(pcs, a - 1, a + 3);
-      positions.push({ ...makePosition(cells, a), caged: cagedName(cells, rootPc) });
+      positions.push({ ...makePosition(cells, a), caged: CAGED[i] });
       // Same shape one octave higher, when it fits on the 15-fret neck.
       const high = a + 12 <= FRET_COUNT ? windowPattern(pcs, a + 11, a + 15) : [];
       if (high.length && high.length === cells.length) {
@@ -149,10 +140,9 @@ export function scalePositions(rootIndex, scaleId, system = 'caged') {
       }
     });
   }
-  positions.sort((a, b) => a.anchor - b.anchor);
   positions.forEach((p, i) => {
     p.id = i;
-    p.label = p.caged ? `${i + 1} · forme ${p.caged}` : `${i + 1}`;
+    p.label = p.caged ? `Shape ${i + 1}` : `${i + 1}`;
   });
   return positions;
 }
@@ -166,6 +156,7 @@ function makePosition(cells, anchor) {
     minFret: Math.min(...frets),
     maxFret: Math.max(...frets),
     cells: new Set(cells.map(key)),
+    path: cells,
   };
 }
 
