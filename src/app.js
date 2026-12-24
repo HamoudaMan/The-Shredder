@@ -16,7 +16,8 @@ import { scaleNotesOnNeck, notesOnNeck, scalePositions, cellKey } from './theory
 import { STYLES, PROGRESSIONS } from './data/styles.js';
 import { findVoicings } from './theory/voicings.js';
 import { chordsToMidi, download } from './export/midi.js';
-import { playNote, strum, sequence } from './audio/guitar.js';
+import { playNote, strum, sequence, click } from './audio/guitar.js';
+import { createMetronome } from './audio/metronome.js';
 import { createFretboard } from './ui/fretboard.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,6 +53,9 @@ const DEFAULT_STATE = {
   voicingTarget: 5, // fret the chosen voicing should stay close to
   style: null,
   progression: null,
+  bpm: 75,
+  perBeat: 1, // scale notes per metronome click
+  guide: true, // hear the scale notes while training
 };
 function loadSaved() {
   try {
@@ -72,6 +76,8 @@ function set(patch) {
     // Storage unavailable (private mode, sandbox): the app still works.
   }
   render();
+  // New shape or rhythm while training: count in again.
+  if (metronome.running() && ['root', 'scale', 'system', 'position', 'perBeat'].some((k) => k in patch)) metronome.start();
 }
 
 // ---------- Derived data ----------
@@ -96,6 +102,7 @@ function currentPositions() {
   return scalePositions(state.root, state.scale, state.system);
 }
 
+const currentPosition = () => (state.position === null ? null : currentPositions()[state.position]);
 const currentStyle = () => STYLES.find((s) => s.id === state.style) || null;
 const currentProgression = () => PROGRESSIONS.find((p) => p.id === state.progression) || null;
 
@@ -116,7 +123,8 @@ let lastVoicingFret = null; // where the last voicing was, to move smoothly to t
 
 /** Select a chord and play it, staying near the previous voicing. */
 function selectChord(ref) {
-  const position = state.position === null ? null : currentPositions()[state.position];
+  stopTraining();
+  const position = currentPosition();
   const target = lastVoicingFret ?? (position ? (position.minFret + position.maxFret) / 2 : 5);
   set({ chord: ref, voicingIndex: 0, voicingTarget: target });
   playChord();
@@ -169,7 +177,7 @@ function renderFretboard(chord) {
   const keyRoot = ROOTS[state.root];
   const voicing = currentVoicing(chord);
   if (voicing) lastVoicingFret = voicing.avgFret;
-  const position = state.position === null ? null : currentPositions()[state.position];
+  const position = currentPosition();
   const inPosition = (n) =>
     !position || position.cells.has(cellKey(n)) || (n.outside && n.fret >= position.minFret && n.fret <= position.maxFret);
 
@@ -215,7 +223,7 @@ function renderFretboard(chord) {
 
   $('boardTitle').textContent = chord
     ? `${chord.name} dans ${noteName(keyRoot)} ${SCALES[state.scale].name.toLowerCase()}`
-    : `${noteName(keyRoot)} ${SCALES[state.scale].name.toLowerCase()}`;
+    : `${noteName(keyRoot)} ${SCALES[state.scale].name.toLowerCase()}${position ? ` · ${positionName(position)}` : ''}`;
 
   const fns = chord ? new Set(chord.labels.map(intervalFunction)) : new Set(SCALES[state.scale].intervals.map(intervalFunction));
   $('legend').innerHTML = state.colorByFunction
@@ -227,6 +235,8 @@ function renderFretboard(chord) {
 }
 
 // ---------- Panels ----------
+const positionName = (p) => `${p.caged ? p.label : `position ${p.label}`}, cases ${p.minFret} à ${p.maxFret}`;
+
 function renderControls() {
   $('roots').innerHTML = ROOTS.map(
     (r, i) => `<button data-root="${i}" class="${i === state.root ? 'on' : ''}">${r.name}</button>`,
@@ -237,6 +247,7 @@ function renderControls() {
   }
   $('colorByFunction').checked = state.colorByFunction;
   $('scale').value = state.scale;
+  for (const b of $('quickScale').children) b.classList.toggle('on', b.dataset.value === state.scale);
 
   const is7 = SCALES[state.scale].intervals.length === 7;
   $('system').querySelector('[data-value="3nps"]').disabled = !is7;
@@ -244,7 +255,7 @@ function renderControls() {
   $('positions').innerHTML =
     `<button data-pos="" class="${state.position === null ? 'on' : ''}">Tout le manche</button>` +
     currentPositions()
-      .map((p) => `<button data-pos="${p.id}" class="${state.position === p.id ? 'on' : ''}" title="Cases ${p.minFret}–${p.maxFret}">${p.label}</button>`)
+      .map((p) => `<button data-pos="${p.id}" class="${state.position === p.id ? 'on' : ''}" title="Cases ${p.minFret}–${p.maxFret}${p.caged ? ` · forme ${p.caged} (CAGED)` : ''}">${p.label}</button>`)
       .join('');
 
   $('scaleWhy').innerHTML = `<strong>${SCALES[state.scale].name}</strong> = ${SCALES[state.scale].intervals
@@ -266,7 +277,7 @@ function renderChords(chord) {
     .join('');
 
   if (!chord) {
-    $('chordDetail').innerHTML = `<p class="muted">Choisis un accord pour voir ses notes, sa formule et les tensions disponibles (en contour sur le manche).</p>`;
+    $('chordDetail').innerHTML = `<p class="muted">Choisis un accord pour voir ses notes, sa formule et les tensions disponibles (en contour sur le manche). Les chiffres sur sa forme sont les doigts : P pouce, 1 index, 2 majeur, 3 annulaire, 4 auriculaire.</p>`;
   } else {
     const type = chord.typeId && CHORD_TYPES.find((t) => t.id === chord.typeId);
     const voicing = currentVoicing(chord);
@@ -278,13 +289,13 @@ function renderChords(chord) {
         <button class="ghost-btn" data-clear-chord>✕ Revenir à la gamme</button>
       </div>
       <div class="detail-tools">
-        <div class="segmented small">
+        <div class="segmented">
           <button data-view="shape" class="${state.chordView === 'shape' ? 'on' : ''}" ${hasShapes ? '' : 'disabled'}>Forme à jouer</button>
           <button data-view="all" class="${state.chordView === 'all' ? 'on' : ''}">Toutes les notes</button>
         </div>
         ${
           voicing
-            ? `<div class="segmented small">
+            ? `<div class="segmented">
                  <button data-fingers="1" class="${state.showFingers ? 'on' : ''}">Doigts</button>
                  <button data-fingers="0" class="${state.showFingers ? '' : 'on'}">Degrés</button>
                </div>
@@ -403,6 +414,67 @@ function render() {
   renderFretboard(chord);
   renderChords(chord);
   renderMemo();
+  renderTraining();
+}
+
+// ---------- Training ----------
+const COUNT_IN = 4; // clicks before the first note
+
+const metronome = createMetronome(() => 60 / state.bpm / state.perBeat, trainStep);
+let wakeLock = null;
+
+/** One step = one scale note. The click falls on the first step of each beat. */
+function trainStep(step, delay) {
+  const beat = Math.floor(step / state.perBeat);
+  const onBeat = step % state.perBeat === 0;
+  if (onBeat) click(delay, beat % 4 === 0);
+
+  // Up the shape, then back down, in a loop.
+  const path = currentPosition()?.path || [];
+  const loop = [...path, ...path.slice(1, -1).reverse()];
+  const i = step - COUNT_IN * state.perBeat;
+  const note = i >= 0 && loop.length ? loop[i % loop.length] : null;
+  if (note && state.guide) playNote(note.midi, delay, 0.6);
+
+  setTimeout(() => {
+    if (!metronome.running()) return;
+    if (onBeat) [...$('beats').children].forEach((dot, n) => dot.classList.toggle('on', n === beat % 4));
+    fretboard.highlight(note);
+  }, delay * 1000);
+}
+
+function startTraining() {
+  stopProgression();
+  set({ chord: null });
+  metronome.start();
+  renderTraining();
+  // Keep the phone screen on while both hands are on the guitar.
+  navigator.wakeLock?.request('screen').then((lock) => {
+    if (metronome.running() && !wakeLock) wakeLock = lock;
+    else lock.release();
+  }, () => {});
+}
+
+function stopTraining() {
+  if (!metronome.running()) return;
+  metronome.stop();
+  wakeLock?.release();
+  wakeLock = null;
+  fretboard.highlight(null);
+  for (const dot of $('beats').children) dot.classList.remove('on');
+  renderTraining();
+}
+
+function renderTraining() {
+  const position = currentPosition();
+  $('train').textContent = metronome.running() ? '■ Stop' : '▶ Démarrer';
+  $('bpm').value = state.bpm;
+  $('bpmValue').textContent = state.bpm;
+  $('guide').checked = state.guide;
+  for (const b of $('perBeat').children) b.classList.toggle('on', Number(b.dataset.value) === state.perBeat);
+  $('trainHint').textContent = position
+    ? `${positionName(position)} : après 4 clics, monte et redescends en suivant la note allumée.`
+    : 'Métronome seul. Choisis une shape pour suivre ses notes sur le manche.';
 }
 
 // ---------- Sound helpers ----------
@@ -423,12 +495,10 @@ function chordVoicing(chord) {
 }
 
 function playScale() {
-  const position = state.position === null ? null : currentPositions()[state.position];
+  const position = currentPosition();
   let midis;
   if (position) {
-    midis = scaleNotesOnNeck(state.root, state.scale)
-      .filter((n) => position.cells.has(cellKey(n)))
-      .map((n) => n.midi);
+    midis = position.path.map((n) => n.midi);
   } else {
     const start = 45 + mod12(pitchClass(ROOTS[state.root]) - 9); // one octave from the root above A2
     midis = scaleNotesOnNeck(state.root, state.scale)
@@ -493,12 +563,30 @@ $('scale').innerHTML = [...new Set(SCALE_ORDER.map((id) => SCALES[id].family))]
   )
   .join('');
 
-$('scale').addEventListener('change', (e) => {
-  const scale = e.target.value;
+/** Change the scale, keeping the same shape number when the system does not change. */
+function selectScale(scale) {
   const system = SCALES[scale].intervals.length === 7 ? state.system : 'caged';
   stopProgression();
-  set({ scale, system, position: null, chord: null, progression: null });
+  set({ scale, system, position: system === state.system ? state.position : null, chord: null, progression: null });
+  focusPosition();
+}
+function focusPosition() {
+  const p = currentPosition();
+  if (p) fretboard.focus((p.minFret + p.maxFret) / 2);
+}
+
+$('scale').addEventListener('change', (e) => selectScale(e.target.value));
+$('quickScale').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) selectScale(b.dataset.value);
 });
+$('train').addEventListener('click', () => (metronome.running() ? stopTraining() : startTraining()));
+$('bpm').addEventListener('input', (e) => set({ bpm: Number(e.target.value) }));
+$('perBeat').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) set({ perBeat: Number(b.dataset.value) });
+});
+$('guide').addEventListener('change', (e) => set({ guide: e.target.checked }));
 $('progression').addEventListener('change', (e) => {
   if (e.target.id !== 'progressionSelect') return;
   const prog = PROGRESSIONS.find((p) => p.id === e.target.value);
@@ -525,8 +613,12 @@ document.addEventListener('click', (e) => {
   const d = t.dataset;
   if ('root' in d) {
     stopProgression();
-    set({ root: Number(d.root), position: null, chord: null });
-  } else if ('pos' in d) set({ position: d.pos === '' ? null : Number(d.pos) });
+    set({ root: Number(d.root), chord: null });
+    focusPosition();
+  } else if ('pos' in d) {
+    set({ position: d.pos === '' ? null : Number(d.pos) });
+    focusPosition();
+  } else if ('bpm' in d) set({ bpm: Math.min(200, Math.max(40, state.bpm + Number(d.bpm))) });
   else if ('style' in d) {
     const style = STYLES.find((s) => s.id === d.style);
     const prog = style && PROGRESSIONS.find((p) => p.id === style.progression);

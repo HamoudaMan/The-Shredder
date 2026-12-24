@@ -60,6 +60,23 @@ export function playNote(midi, when = 0, gain = 0.8) {
   src.start(ac.currentTime + when);
 }
 
+/** Current time of the audio clock, in seconds. */
+export const now = () => audio().currentTime;
+
+/** Metronome click, higher on the accent. `when` is a delay in seconds. */
+export function click(when = 0, accent = false) {
+  const ac = audio();
+  const t = ac.currentTime + when;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.frequency.value = accent ? 1760 : 1175;
+  g.gain.setValueAtTime(accent ? 1 : 0.6, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  osc.connect(g).connect(master);
+  osc.start(t);
+  osc.stop(t + 0.06);
+}
+
 /** Strum a list of MIDI notes (low to high). */
 export function strum(midis, spacing = 0.035) {
   const sorted = [...midis].sort((a, b) => a - b);

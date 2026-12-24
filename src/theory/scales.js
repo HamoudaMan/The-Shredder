@@ -6,11 +6,11 @@
 
 export const SCALES = {
   major: {
-    name: 'Majeure (Ionien)',
+    name: 'Majeure',
     family: 'Modes majeurs',
     intervals: ['1', '2', '3', '4', '5', '6', '7'],
     chords: 'stack',
-    why: 'La référence : tous les autres modes se décrivent par rapport à elle.',
+    why: 'Aussi appelée mode ionien. La référence : tous les autres modes se décrivent par rapport à elle.',
   },
   dorian: {
     name: 'Dorien',
@@ -41,11 +41,11 @@ export const SCALES = {
     why: 'Majeur avec une ♭7 : le son de l’accord de dominante (blues, rock, funk).',
   },
   aeolian: {
-    name: 'Mineure naturelle (Éolien)',
+    name: 'Mineure naturelle',
     family: 'Modes majeurs',
     intervals: ['1', '2', 'b3', '4', '5', 'b6', 'b7'],
     chords: 'stack',
-    why: 'Le mineur « de base » : mélancolique, très utilisé en hip-hop et trap soul.',
+    why: 'Aussi appelée mode éolien. Le mineur « de base » : mélancolique, très utilisé en hip-hop et trap soul.',
   },
   locrian: {
     name: 'Locrien',

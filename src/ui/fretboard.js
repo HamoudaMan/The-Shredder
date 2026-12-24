@@ -1,6 +1,6 @@
 // Draws the fretboard as an SVG. It only knows how to draw "markers";
 // what to show and how to label it is decided by app.js.
-import { TUNING, FRET_COUNT } from '../theory/fretboard.js';
+import { TUNING, FRET_COUNT, cellKey } from '../theory/fretboard.js';
 
 const W = 1200;
 const H = 250;
@@ -29,23 +29,10 @@ const svgEl = (tag, attrs = {}) => {
 /** Draw the static neck once and return a function to draw markers on it. */
 export function createFretboard(container, onNoteClick) {
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fretboard', role: 'img' });
-  svg.innerHTML = `
-    <defs>
-      <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4a2c1a"/><stop offset="0.5" stop-color="#3a2113"/><stop offset="1" stop-color="#2b170d"/>
-      </linearGradient>
-      <pattern id="grain" width="220" height="12" patternUnits="userSpaceOnUse">
-        <path d="M0 6 Q55 2 110 6 T220 6" stroke="#000" stroke-opacity=".18" fill="none"/>
-      </pattern>
-      <linearGradient id="fretMetal" x1="0" x2="1">
-        <stop offset="0" stop-color="#8d8f96"/><stop offset=".5" stop-color="#eceef2"/><stop offset="1" stop-color="#8d8f96"/>
-      </linearGradient>
-    </defs>`;
   const neckTop = TOP - 14;
   const neckH = BOTTOM - TOP + 28;
   svg.append(
-    svgEl('rect', { x: OPEN_W, y: neckTop, width: W - OPEN_W - 10, height: neckH, fill: 'url(#wood)', rx: 3 }),
-    svgEl('rect', { x: OPEN_W, y: neckTop, width: W - OPEN_W - 10, height: neckH, fill: 'url(#grain)' }),
+    svgEl('rect', { x: OPEN_W, y: neckTop, width: W - OPEN_W - 10, height: neckH, class: 'neck' }),
   );
   // Inlays.
   const mid = (TOP + BOTTOM) / 2;
@@ -54,7 +41,7 @@ export function createFretboard(container, onNoteClick) {
   // Nut and frets.
   svg.append(svgEl('rect', { x: OPEN_W - 5, y: neckTop, width: 7, height: neckH, class: 'nut' }));
   for (let f = 1; f <= FRET_COUNT; f++) {
-    svg.append(svgEl('rect', { x: fretX(f) - 1.5, y: neckTop, width: 3, height: neckH, fill: 'url(#fretMetal)' }));
+    svg.append(svgEl('rect', { x: fretX(f) - 1, y: neckTop, width: 2, height: neckH, class: 'fret' }));
     const num = svgEl('text', { x: noteX(f), y: H - 8, class: 'fret-number' });
     num.textContent = f;
     svg.append(num);
@@ -62,7 +49,7 @@ export function createFretboard(container, onNoteClick) {
   // Strings: thicker for low strings.
   TUNING.forEach((t, s) => {
     const y = stringY(s);
-    svg.append(svgEl('line', { x1: 18, x2: W - 10, y1: y, y2: y, class: 'string', 'stroke-width': 3.2 - s * 0.4 }));
+    svg.append(svgEl('line', { x1: 18, x2: W - 10, y1: y, y2: y, class: 'string', 'stroke-width': 2.4 - s * 0.3 }));
     const name = svgEl('text', { x: 2, y: y + 4, class: 'string-name' });
     name.textContent = t.name;
     svg.append(name);
@@ -100,6 +87,7 @@ export function createFretboard(container, onNoteClick) {
           class: `marker ${m.style}`,
           transform: `translate(${noteX(m.fret)} ${stringY(m.string)})`,
           'data-midi': m.midi,
+          'data-cell': cellKey(m),
           style: `--c:${m.color}`,
         });
         const title = svgEl('title');
@@ -112,5 +100,11 @@ export function createFretboard(container, onNoteClick) {
     );
   }
 
-  return { draw, focus };
+  /** Light up the note to play now (null = none). */
+  function highlight(cell) {
+    layer.querySelector('.now')?.classList.remove('now');
+    if (cell) layer.querySelector(`[data-cell="${cellKey(cell)}"]`)?.classList.add('now');
+  }
+
+  return { draw, focus, highlight };
 }
