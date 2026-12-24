@@ -8,7 +8,9 @@ Interactive guitar fretboard to master scales, positions and chords through scal
 - 13 gammes : modes majeurs, mineures harmonique / mélodique, pentatoniques, blues.
 - Affichage en **degrés**, **intervalles** (♭3, ♭7, 9…) ou **noms de notes**.
 - Couleurs par fonction : fondamentale, tierce, quinte, septième, extensions.
-- Positions CAGED (5 formes) et 3 notes par corde (gammes à 7 notes).
+- Interface épurée : le manche au centre, réglages secondaires repliés dans « Options d’affichage ».
+- Accès direct aux gammes majeure et mineure, et choix de la shape à afficher : shapes 1 à 5 (shape 1 = fondamentale la plus grave sur la corde de Mi grave) ou 3 notes par corde (gammes à 7 notes).
+- Entraînement au métronome (40–200 bpm, 1 à 3 notes par clic) : décompte de 4 clics, puis la shape monte et redescend en boucle, note par note sur le manche. Sans shape, métronome seul.
 - Accords de la gamme (triades → 11e) avec chiffrage romain ; un clic allume l'accord et montre les tensions disponibles.
 - Mémo des formules d'accords, avec le « pourquoi » de chaque accord.
 - Presets de styles (blues, jazz, pop, R&B, soul, trap soul, rock) avec progression jouable.
@@ -40,6 +42,7 @@ index.html            page
 styles/main.css       thème
 src/theory/           théorie pure (notes, gammes, accords, positions) — testée
 src/audio/guitar.js   son (Karplus-Strong)
+src/audio/metronome.js  horloge du métronome
 src/export/midi.js    export .mid (écrit à la main, sans librairie)
 src/data/styles.js    presets de styles
 src/ui/fretboard.js   dessin du manche (SVG)
