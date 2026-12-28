@@ -98,9 +98,18 @@
           <button data-value="strum">Main droite</button>
         </div>
         <div class="strumming" id="strumming" hidden>
-          <select id="strum" aria-label="Rythme"></select>
-          <div class="strum-grid" id="strumGrid"></div>
-          <p class="muted" id="strumHelp"></p>
+          <div class="control-row">
+            <select id="strum" aria-label="Rythme"></select>
+            <label class="control switch">
+              <input type="checkbox" id="showStrum" />
+              <span class="track"><span class="thumb"></span></span>
+              <span>Afficher le rythme</span>
+            </label>
+          </div>
+          <div id="strumView">
+            <div class="strum-grid" id="strumGrid"></div>
+            <p class="muted" id="strumHelp"></p>
+          </div>
         </div>
         <div class="control-row">
           <button class="action" id="train"></button>

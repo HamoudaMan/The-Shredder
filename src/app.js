@@ -59,6 +59,7 @@ const DEFAULT_STATE = {
   training: 'scale', // 'scale' = metronome with the scale shape, 'strum' = right-hand patterns
   strum: 'folk', // a preset of data/rhythm.js, or 'mine'
   myStrum: { meter: '4/4', perBeat: 2, pattern: 'x.x.x.x.' },
+  showStrum: true, // hide the arrows to practise a pattern by heart
   bpm: 75,
   meter: '4/4',
   perBeat: 1, // scale notes per metronome click
@@ -561,6 +562,8 @@ function renderStrum(preset) {
       <b>${c === 'm' ? '×' : up ? '↑' : '↓'}</b><small>${countLabel(i, r.perBeat)}</small></button>`;
   };
   const cells = [...pattern].map(cell);
+  $('showStrum').checked = state.showStrum;
+  $('strumView').hidden = !state.showStrum;
   $('strum').value = preset ? state.strum : 'mine';
   $('strumGrid').innerHTML = Array.from({ length: beatsPerBar(r.meter) }, (_, b) => `<div>${cells.slice(b * r.perBeat, (b + 1) * r.perBeat).join('')}</div>`).join('');
   if (metronome.running() && playing) highlightStroke(playing);
@@ -690,6 +693,7 @@ $('training').addEventListener('click', (e) => {
 });
 $('strum').innerHTML = `${STRUMS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}<option value="mine">Mon rythme</option>`;
 $('strum').addEventListener('change', (e) => set({ strum: e.target.value }));
+$('showStrum').addEventListener('change', (e) => set({ showStrum: e.target.checked }));
 $('strumGrid').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
