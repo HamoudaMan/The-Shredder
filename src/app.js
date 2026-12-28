@@ -19,6 +19,7 @@ import { chordsToMidi, download } from './export/midi.js';
 import { playNote, strum, sequence, click } from './audio/guitar.js';
 import { createMetronome } from './audio/metronome.js';
 import { createFretboard } from './ui/fretboard.js';
+import { createTuner } from './ui/tuner.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -41,6 +42,7 @@ const FUNCTION_NAMES = {
 const DEFAULT_STATE = {
   root: 9, // A
   scale: 'minorPentatonic',
+  look: 'epure', // see styles/themes.css
   labelMode: 'degree',
   colorByFunction: true,
   system: 'caged',
@@ -54,6 +56,7 @@ const DEFAULT_STATE = {
   style: null,
   progression: null,
   bpm: 75,
+  meter: '4/4',
   perBeat: 1, // scale notes per metronome click
   guide: true, // hear the scale notes while training
 };
@@ -77,7 +80,7 @@ function set(patch) {
   }
   render();
   // New shape or rhythm while training: count in again.
-  if (metronome.running() && ['root', 'scale', 'system', 'position', 'perBeat'].some((k) => k in patch)) metronome.start();
+  if (metronome.running() && ['root', 'scale', 'system', 'position', 'perBeat', 'meter'].some((k) => k in patch)) metronome.start();
 }
 
 // ---------- Derived data ----------
@@ -238,6 +241,10 @@ function renderFretboard(chord) {
 const positionName = (p) => `${p.caged ? p.label : `position ${p.label}`}, cases ${p.minFret} à ${p.maxFret}`;
 
 function renderControls() {
+  document.documentElement.dataset.look = state.look;
+  $('look').value = state.look;
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+
   $('roots').innerHTML = ROOTS.map(
     (r, i) => `<button data-root="${i}" class="${i === state.root ? 'on' : ''}">${r.name}</button>`,
   ).join('');
@@ -310,7 +317,7 @@ function renderChords(chord) {
       <div class="tone-row">${chord.notes
         .map(
           (n) => `<div class="tone" style="--c:${colorFor(n.label)}">
-            <b>${prettyInterval(n.label)}</b><span>${noteName(n.note)}</span>
+            <b class="fn">${prettyInterval(n.label)}</b><span>${noteName(n.note)}</span>
             <small>${prettyInterval(intervalBetween(keyRoot, n.note))} de la gamme</small></div>`,
         )
         .join('')}</div>
@@ -331,7 +338,7 @@ function fingerGuide(chord, voicing) {
       const notes = voicing.played.filter((n) => n.finger === f);
       if (!notes.length) return '';
       const what = notes
-        .map((n) => `<span style="color:${colorFor(n.label)}">${noteName(noteOf(n.label))} (${prettyInterval(n.label)})</span> sur ${STRING_NAMES[n.string]}`)
+        .map((n) => `<span class="fn" style="--c:${colorFor(n.label)}">${noteName(noteOf(n.label))} (${prettyInterval(n.label)})</span> sur ${STRING_NAMES[n.string]}`)
         .join(', ');
       const where = f === '0' ? '' : notes.length > 1 && f === '1' ? `barré case ${notes[0].fret} : ` : `case ${notes.map((n) => n.fret).join(' et ')} : `;
       return `<li><b>${fingerText(f)}</b><span>${FINGER_NAMES[f]}</span><span>${where}${what}</span></li>`;
@@ -388,7 +395,7 @@ function renderMemo() {
           (t) => `<li><button data-type="${t.id}" class="${current === t.id ? 'on' : ''}">
             <span class="sym">${t.symbol || 'maj'}</span>
             <span class="formula">${t.formula
-              .map((l) => `<i style="--c:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</i>`)
+              .map((l) => `<i class="fn" style="--c:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</i>`)
               .join('')}</span>
             <span class="tname">${t.name}</span></button></li>`,
         )
@@ -404,7 +411,7 @@ function renderIntervalTable() {
     ['b6', 8, 'Sixte mineure'], ['6', 9, 'Sixte majeure'], ['b7', 10, 'Septième mineure'], ['7', 11, 'Septième majeure'],
   ];
   $('intervalTable').innerHTML = `<table>${rows
-    .map(([l, s, n]) => `<tr><td style="color:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</td><td>${s} case${s > 1 ? 's' : ''}</td><td>${n}</td></tr>`)
+    .map(([l, s, n]) => `<tr><td><span class="fn" style="--c:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</span></td><td>${s} case${s > 1 ? 's' : ''}</td><td>${n}</td></tr>`)
     .join('')}</table><p class="muted">Astuce : sur une même corde, une case = un demi-ton. La 9 = la 2 une octave plus haut, la 11 = la 4, la 13 = la 6.</p>`;
 }
 
@@ -418,7 +425,17 @@ function render() {
 }
 
 // ---------- Training ----------
-const COUNT_IN = 4; // clicks before the first note
+// Accented clicks of each time signature: 7/8 is felt 2 + 2 + 3.
+const METERS = {
+  '2/4': [0],
+  '3/4': [0],
+  '4/4': [0],
+  '5/4': [0, 3],
+  '6/8': [0, 3],
+  '7/8': [0, 2, 4],
+  '12/8': [0, 3, 6, 9],
+};
+const beatsPerBar = () => parseInt(state.meter);
 
 const metronome = createMetronome(() => 60 / state.bpm / state.perBeat, trainStep);
 let wakeLock = null;
@@ -427,18 +444,19 @@ let wakeLock = null;
 function trainStep(step, delay) {
   const beat = Math.floor(step / state.perBeat);
   const onBeat = step % state.perBeat === 0;
-  if (onBeat) click(delay, beat % 4 === 0);
+  const inBar = beat % beatsPerBar();
+  if (onBeat) click(delay, inBar === 0 ? 2 : METERS[state.meter].includes(inBar) ? 1 : 0);
 
-  // Up the shape, then back down, in a loop.
+  // After one bar of count-in: up the shape, then back down, in a loop.
   const path = currentPosition()?.path || [];
   const loop = [...path, ...path.slice(1, -1).reverse()];
-  const i = step - COUNT_IN * state.perBeat;
+  const i = step - beatsPerBar() * state.perBeat;
   const note = i >= 0 && loop.length ? loop[i % loop.length] : null;
   if (note && state.guide) playNote(note.midi, delay, 0.6);
 
   setTimeout(() => {
     if (!metronome.running()) return;
-    if (onBeat) [...$('beats').children].forEach((dot, n) => dot.classList.toggle('on', n === beat % 4));
+    if (onBeat) [...$('beats').children].forEach((dot, n) => dot.classList.toggle('on', n === inBar));
     fretboard.highlight(note);
   }, delay * 1000);
 }
@@ -468,12 +486,15 @@ function stopTraining() {
 function renderTraining() {
   const position = currentPosition();
   $('train').textContent = metronome.running() ? '■ Stop' : '▶ Démarrer';
+  $('meter').value = state.meter;
+  if ($('beats').children.length !== beatsPerBar()) $('beats').innerHTML = '<i></i>'.repeat(beatsPerBar());
+  [...$('beats').children].forEach((dot, n) => dot.classList.toggle('accent', METERS[state.meter].includes(n)));
   $('bpm').value = state.bpm;
   $('bpmValue').textContent = state.bpm;
   $('guide').checked = state.guide;
   for (const b of $('perBeat').children) b.classList.toggle('on', Number(b.dataset.value) === state.perBeat);
   $('trainHint').textContent = position
-    ? `${positionName(position)} : après 4 clics, monte et redescends en suivant la note allumée.`
+    ? `${positionName(position)} : après une mesure de décompte, monte et redescends en suivant la note allumée.`
     : 'Métronome seul. Choisis une shape pour suivre ses notes sur le manche.';
 }
 
@@ -581,6 +602,8 @@ $('quickScale').addEventListener('click', (e) => {
   if (b) selectScale(b.dataset.value);
 });
 $('train').addEventListener('click', () => (metronome.running() ? stopTraining() : startTraining()));
+$('meter').innerHTML = Object.keys(METERS).map((m) => `<option>${m}</option>`).join('');
+$('meter').addEventListener('change', (e) => set({ meter: e.target.value }));
 $('bpm').addEventListener('input', (e) => set({ bpm: Number(e.target.value) }));
 $('perBeat').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -594,6 +617,7 @@ $('progression').addEventListener('change', (e) => {
   set(prog ? { progression: prog.id, scale: prog.scale, system: 'caged', position: null, chord: null } : { progression: null });
 });
 $('colorByFunction').addEventListener('change', (e) => set({ colorByFunction: e.target.checked }));
+$('look').addEventListener('change', (e) => set({ look: e.target.value }));
 $('playScale').addEventListener('click', playScale);
 renderIntervalTable();
 
@@ -618,7 +642,7 @@ document.addEventListener('click', (e) => {
   } else if ('pos' in d) {
     set({ position: d.pos === '' ? null : Number(d.pos) });
     focusPosition();
-  } else if ('bpm' in d) set({ bpm: Math.min(200, Math.max(40, state.bpm + Number(d.bpm))) });
+  } else if ('bpm' in d) set({ bpm: Math.min(240, Math.max(40, state.bpm + Number(d.bpm))) });
   else if ('style' in d) {
     const style = STYLES.find((s) => s.id === d.style);
     const prog = style && PROGRESSIONS.find((p) => p.id === style.progression);
@@ -653,3 +677,14 @@ document.addEventListener('click', (e) => {
   }
 });
 render();
+
+// ---------- Tuner ----------
+const tuner = createTuner($('tuner'));
+$('tunerToggle').addEventListener('click', () => {
+  const open = $('tuner').hidden;
+  $('tuner').hidden = !open;
+  $('tunerToggle').setAttribute('aria-expanded', open);
+  $('tunerToggle').classList.toggle('on', open);
+  if (open) stopTraining(); // the microphone would hear the clicks
+  else tuner.release();
+});

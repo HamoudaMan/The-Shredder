@@ -29,10 +29,22 @@ const svgEl = (tag, attrs = {}) => {
 /** Draw the static neck once and return a function to draw markers on it. */
 export function createFretboard(container, onNoteClick) {
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fretboard', role: 'img' });
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a2c1a"/><stop offset="0.5" stop-color="#3a2113"/><stop offset="1" stop-color="#2b170d"/>
+      </linearGradient>
+      <pattern id="grain" width="220" height="12" patternUnits="userSpaceOnUse">
+        <path d="M0 6 Q55 2 110 6 T220 6" stroke="#000" stroke-opacity=".18" fill="none"/>
+      </pattern>
+    </defs>`;
   const neckTop = TOP - 14;
   const neckH = BOTTOM - TOP + 28;
   svg.append(
     svgEl('rect', { x: OPEN_W, y: neckTop, width: W - OPEN_W - 10, height: neckH, class: 'neck' }),
+    ...['wood', 'grain'].map((id) =>
+      svgEl('rect', { x: OPEN_W, y: neckTop, width: W - OPEN_W - 10, height: neckH, fill: `url(#${id})`, class: 'wood' }),
+    ),
   );
   // Inlays.
   const mid = (TOP + BOTTOM) / 2;
