@@ -17,6 +17,7 @@
   --on-action: #111113;
   --switch-off: #5a5a62;
   --radius: 8px;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a0a0a8' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E");
 
   /* Neck and notes */
   --neck: #19191c;
@@ -100,12 +101,16 @@ h2 { font-size: 17px; font-weight: 600; }
 .roots button { min-width: 44px; padding: 0 8px; }
 .segmented { display: inline-flex; background: var(--panel-2); border-radius: 8px; }
 
+select:disabled { opacity: 0.5; }
 select {
-  background: var(--panel-2);
+  /* Safari on iPhone ignores the height of its native lists, so we draw our own arrow. */
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--panel-2) var(--arrow) no-repeat right 10px center;
   border: 0;
   border-radius: 8px;
   min-height: 40px;
-  padding: 0 10px;
+  padding: 0 32px 0 12px;
   min-width: 230px;
 }
 
@@ -179,6 +184,20 @@ select {
 .beats i.accent { box-shadow: 0 0 0 2px var(--muted); }
 .beats i.on { background: var(--text); }
 .beats i.on:first-child { background: var(--accent); }
+
+#training { margin-bottom: 16px; }
+.strumming { margin-bottom: 20px; }
+.strumming select { flex: 0 1 280px; }
+.strum-grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.strum-grid div { display: flex; background: var(--panel-2); border-radius: 8px; }
+.strum-grid button { width: 36px; height: 58px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
+.strum-grid button:disabled { cursor: default; }
+.strum-grid b { display: block; font-size: 22px; line-height: 1.2; }
+.strum-grid small { font-size: 12px; color: var(--muted); }
+.strum-grid .rest b { opacity: 0.25; }
+.strum-grid .accent { background: var(--action); color: var(--on-action); }
+.strum-grid .accent small { color: inherit; }
+.strum-grid .now { outline: 3px solid var(--text); outline-offset: -1px; }
 
 /* ---------- Chords ---------- */
 .chord-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
@@ -258,7 +277,8 @@ select {
 
 /* ---------- Tuner ---------- */
 .topbar-tools { display: flex; gap: 8px; }
-.topbar-tools > * { flex: none; min-width: 0; padding: 0 10px; }
+.topbar-tools > * { flex: none; min-width: 0; }
+.topbar-tools .ghost-btn { padding: 0 10px; }
 .tuner-toggle.on { background: var(--on); }
 .tuner[hidden] { display: none; }
 .tuner { display: grid; gap: 12px; max-width: 640px; width: 100%; justify-self: center; }
@@ -287,5 +307,5 @@ select {
   select { min-width: 0; flex: 1; }
   .controls .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
   .controls .chips button { flex: none; }
-  .train .action, .tempo { flex: 1 1 100%; }
+  .train .action, .tempo, .strumming select { flex: 1 1 100%; }
 }

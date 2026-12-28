@@ -17,6 +17,7 @@ Interactive guitar fretboard to master scales, positions and chords through scal
 - Presets de styles (blues, jazz, pop, R&B, soul, trap soul, rock) avec progression jouable.
 - Formes d'accords jouables avec doigtés (P, 1–4) et progressions d'accords par style de jeu.
 - Export MIDI des progressions (fichier .mid, un accord par mesure, à glisser dans Ableton ou Logic).
+- Entraînement main droite : 8 rythmes de strumming en flèches (accents, coups étouffés) calés sur le métronome, joués sur l'accord choisi, et « Mon rythme » à écrire soi-même. Les flèches peuvent être masquées pour jouer de mémoire.
 - Son de guitare synthétisé au clic (aucun sample).
 - Accordeur par le micro (bouton « Accordeur ») : accordage standard et 11 accordages alternatifs (½ ton et 1 ton plus bas, Drop D, Double Drop D, Drop C, DADGAD, Open D, Open D mineur, Open G, Open E, Open C), note de référence au toucher de chaque corde. Fonctionne sur Safari iOS (HTTPS requis pour le micro).
 
@@ -51,6 +52,7 @@ src/theory/tunings.js accordages — testés
 src/ui/tuner.js       panneau accordeur
 src/export/midi.js    export .mid (écrit à la main, sans librairie)
 src/data/styles.js    presets de styles
+src/data/rhythm.js    mesures et rythmes de strumming — testés
 src/ui/fretboard.js   dessin du manche (SVG)
 src/app.js            état + interface
 ```
