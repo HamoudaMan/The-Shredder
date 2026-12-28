@@ -1,6 +1,7 @@
 // Draws the fretboard as an SVG. It only knows how to draw "markers";
 // what to show and how to label it is decided by app.js.
 import { TUNING, FRET_COUNT, cellKey } from '../theory/fretboard.js';
+import { prettyNote } from '../theory/tunings.js';
 
 const W = 1200;
 const H = 250;
@@ -59,12 +60,12 @@ export function createFretboard(container, onNoteClick) {
     svg.append(num);
   }
   // Strings: thicker for low strings.
-  TUNING.forEach((t, s) => {
+  const stringNames = TUNING.map((t, s) => {
     const y = stringY(s);
-    svg.append(svgEl('line', { x1: 18, x2: W - 10, y1: y, y2: y, class: 'string', 'stroke-width': 2.4 - s * 0.3 }));
+    svg.append(svgEl('line', { x1: 26, x2: W - 10, y1: y, y2: y, class: 'string', 'stroke-width': 2.4 - s * 0.3 }));
     const name = svgEl('text', { x: 2, y: y + 4, class: 'string-name' });
-    name.textContent = t.name;
     svg.append(name);
+    return name;
   });
 
   const layer = svgEl('g', { class: 'markers' });
@@ -93,6 +94,7 @@ export function createFretboard(container, onNoteClick) {
   }
 
   function draw(markers) {
+    stringNames.forEach((el, s) => (el.textContent = prettyNote(TUNING[s].name)));
     layer.replaceChildren(
       ...markers.map((m) => {
         const g = svgEl('g', {
@@ -104,7 +106,7 @@ export function createFretboard(container, onNoteClick) {
         });
         const title = svgEl('title');
         title.textContent = m.title;
-        const text = svgEl('text', { class: m.text.length > 2 ? 'long' : '' });
+        const text = svgEl('text', { class: m.text.length > 3 ? 'longer' : m.text.length > 2 ? 'long' : '' });
         text.textContent = m.text;
         g.append(title, svgEl('circle', { r: 13 }), text);
         return g;

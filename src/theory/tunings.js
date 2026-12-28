@@ -1,5 +1,7 @@
 // Guitar tunings, low string to high string, and the maths to compare a pitch to them.
 
+import { LETTERS, noteName } from './notes.js';
+
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** "E2", "Eb2", "F#3" -> MIDI number (A4 = 69). */
@@ -9,8 +11,8 @@ export function noteToMidi(name) {
   return PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (Number(m[3]) + 1);
 }
 
-/** "Eb2" -> "E♭" (no octave), for display. */
-export const prettyNote = (name) => name.replace(/-?\d$/, '').replace('b', '♭').replace('#', '♯');
+/** "Eb2" -> "E♭" or "Mi♭" (no octave), for display. */
+export const prettyNote = (name) => noteName({ letter: LETTERS.indexOf(name[0]), acc: { '#': 1, b: -1 }[name[1]] || 0 });
 
 export const midiToFreq = (midi, a4 = 440) => a4 * 2 ** ((midi - 69) / 12);
 

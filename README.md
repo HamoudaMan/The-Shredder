@@ -6,7 +6,7 @@ Interactive guitar fretboard to master scales, positions and chords through scal
 
 - Manche complet 0–15 cases, accordage standard.
 - 13 gammes : modes majeurs, mineures harmonique / mélodique, pentatoniques, blues.
-- Affichage en **degrés**, **intervalles** (♭3, ♭7, 9…) ou **noms de notes**.
+- Affichage en **degrés**, **intervalles** (♭3, ♭7, 9…) ou **noms de notes**, en anglais (C D E) ou en français (Do Ré Mi).
 - Couleurs par fonction : fondamentale, tierce, quinte, septième, extensions.
 - Trois styles au choix, mémorisés : Épuré (par défaut), Papier (fond crème, manche en bois, notes pastel) et Néon (le look d'origine).
 - Interface épurée : le manche au centre, réglages secondaires repliés dans « Options d’affichage ».

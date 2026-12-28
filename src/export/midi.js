@@ -10,8 +10,8 @@ function vlq(n) {
 }
 
 const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
-// MIDI text is read as plain ASCII by most DAWs: write ♯ ♭ – as # b -.
-const text = (s) => [...s.replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[–—]/g, '-')].map((c) => (c.charCodeAt(0) < 128 ? c.charCodeAt(0) : 63));
+// MIDI text is read as plain ASCII by most DAWs: write ♯ ♭ – é as # b - e.
+const text = (s) => [...s.replace(/♯/g, '#').replace(/♭/g, 'b').replace(/[–—]/g, '-').normalize('NFD').replace(/[\u0300-\u036f]/g, '')].map((c) => (c.charCodeAt(0) < 128 ? c.charCodeAt(0) : 63));
 
 /**
  * Build a .mid file from chords.

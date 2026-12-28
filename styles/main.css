@@ -159,6 +159,7 @@ select {
 .marker circle { fill: var(--c); stroke: var(--note-line); stroke-width: 2; }
 .marker text { fill: var(--note-ink); font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .marker text.long { font-size: 10.5px; }
+.marker text.longer { font-size: 9px; }
 .marker.ghost circle { fill: var(--ghost); stroke: var(--c); stroke-width: 2; stroke-dasharray: 0; opacity: 0.8; }
 .marker.ghost text { fill: var(--c); font-weight: 600; }
 .marker.ghost { opacity: 0.7; }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROOTS, transpose, noteName, intervalBetween } from '../src/theory/notes.js';
+import { ROOTS, setNoteLanguage, transpose, noteName, intervalBetween } from '../src/theory/notes.js';
 import { diatonicChords, chordFromType } from '../src/theory/chords.js';
 import { SCALE_ORDER } from '../src/theory/scales.js';
 import { scalePositions } from '../src/theory/fretboard.js';
@@ -66,5 +66,16 @@ test('every scale has shapes 1 to 5 in every key, with ascending notes on the ne
         assert.ok(p.path.every((c, i) => i === 0 || c.midi > p.path[i - 1].midi));
       }
     }
+  }
+});
+
+test('French note and chord names', () => {
+  setNoteLanguage('fr');
+  try {
+    assert.equal(noteName(transpose(C, 'b3')), 'Mi♭');
+    assert.deepEqual(names(diatonicChords(0, 'major', 'triad')), ['Do', 'Ré m', 'Mi m', 'Fa', 'Sol', 'La m', 'Si °']);
+    assert.equal(chordFromType(C, 'm7').name, 'Do m7');
+  } finally {
+    setNoteLanguage('en');
   }
 });
