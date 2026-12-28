@@ -1,0 +1,83 @@
+/* Looks the player can choose. The default one, "Épuré", is in main.css.
+   A look only changes variables, plus a few rules for its cards. */
+
+[data-look='papier'], [data-look='neon'] {
+  --wood: 1;
+  --radius: 12px;
+}
+[data-look='papier'] :is(.panel, .board), [data-look='neon'] :is(.panel, .board) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+[data-look='papier'] main, [data-look='neon'] main { gap: 16px; }
+
+/* ---------- Papier: cream page, wooden neck, pastel notes ---------- */
+[data-look='papier'] {
+  color-scheme: light;
+  --bg: #ece9e3;
+  --panel: #f8f6f1;
+  --panel-2: #e9e5dc;
+  --line: #d6d1c6;
+  --text: #2b2b2e;
+  --muted: #625f59;
+  --accent: #17719c;
+  --accent-2: #625f59;
+  --good: #1c7c3c;
+  --off: #d9731f;
+  --on: #bfe0ee;
+  --hover: #dfdad0;
+  --on-action: #fff;
+  --switch-off: #8d887e;
+  --fret: #c9c9c9;
+  --inlay: #8a817b;
+  --nut: #c9bd9c;
+  --string: #cfcac2;
+  --note-line: #2b2b2e;
+  --note-ink: #2b2b2e;
+  --ghost: #f8f6f1;
+
+  --root: #7cc8e6;
+  --third: #e87bcb;
+  --fifth: #ecd07c;
+  --seventh: #80e696;
+  --ext: #ab91ee;
+}
+/* Pastels are too pale as text: use them as the background. */
+[data-look='papier'] .fn { color: var(--note-ink); --chip: var(--c); background: var(--chip); border-radius: 6px; padding: 1px 6px; }
+[data-look='papier'] .marker.ghost text { fill: var(--note-ink); }
+[data-look='papier'] .marker.ghost { opacity: 0.85; }
+[data-look='papier'] .marker.muted text { fill: #c22f2f; }
+
+/* ---------- Néon: the original look ---------- */
+[data-look='neon'] {
+  --bg: #0d0b12;
+  --panel: #16131e;
+  --panel-2: #1e1a29;
+  --line: #2c2639;
+  --text: #ece8f5;
+  --muted: #9a93ab;
+  --accent-2: #b47cff;
+  --on: #5b3392;
+  --hover: #2a2439;
+  --action: linear-gradient(90deg, #7cff4f, #4fdc8a);
+  --on-action: #0d0b12;
+  --fret: #b4b6bd;
+  --inlay: #8d7f70;
+  --nut: #efe6d2;
+  --string: #bdb7aa;
+  --note-line: #0d0b12;
+}
+[data-look='neon'] body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, #7cff4f14, transparent 60%),
+    radial-gradient(1000px 500px at 100% 0%, #a95cff1f, transparent 60%),
+    var(--bg);
+}
+[data-look='neon'] .brand h1 {
+  background: linear-gradient(90deg, #7cff4f, #a95cff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

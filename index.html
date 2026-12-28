@@ -5,13 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#111113" />
     <title>The Shredder · le manche par les degrés</title>
-    <meta name="claude:search" content="Interactive guitar fretboard web app in French with a plain dark look and colored note circles. Pick a key, a major, minor or other scale and one of its five shapes, then practise it note by note with a built-in metronome. Also shows diatonic chords, chord progressions and a chord-formula cheat sheet." />
+    <meta name="claude:search" content="Interactive guitar fretboard web app in French with colored note circles and a choice of three looks: plain dark, cream paper with a wooden neck, or neon. Pick a key, a major, minor or other scale and one of its five shapes, then practise it note by note with a built-in metronome. Also has a microphone tuner, diatonic chords, chord progressions and a chord-formula cheat sheet." />
     <meta name="description" content="Manche de guitare interactif : gammes, positions, accords et degrés. Jazz, blues, R&B, soul…" />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles/main.css" />
+    <link rel="stylesheet" href="styles/themes.css" />
+    <script>
+      // Apply the saved look before the first paint.
+      try {
+        document.documentElement.dataset.look = JSON.parse(localStorage.getItem('shredder')).look || 'epure';
+      } catch {}
+    </script>
   </head>
   <body>
     <header class="topbar">
@@ -19,7 +26,14 @@
         <img src="assets/logo.svg" alt="" width="28" height="28" />
         <h1>The Shredder</h1>
       </div>
-      <button class="ghost-btn tuner-toggle" id="tunerToggle" aria-expanded="false" aria-controls="tuner">Accordeur</button>
+      <div class="topbar-tools">
+        <button class="ghost-btn tuner-toggle" id="tunerToggle" aria-expanded="false" aria-controls="tuner">Accordeur</button>
+        <select id="look" aria-label="Style de l’interface">
+          <option value="epure">Épuré</option>
+          <option value="papier">Papier</option>
+          <option value="neon">Néon</option>
+        </select>
+      </div>
     </header>
 
     <main>

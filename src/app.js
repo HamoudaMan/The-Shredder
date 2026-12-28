@@ -42,6 +42,7 @@ const FUNCTION_NAMES = {
 const DEFAULT_STATE = {
   root: 9, // A
   scale: 'minorPentatonic',
+  look: 'epure', // see styles/themes.css
   labelMode: 'degree',
   colorByFunction: true,
   system: 'caged',
@@ -239,6 +240,10 @@ function renderFretboard(chord) {
 const positionName = (p) => `${p.caged ? p.label : `position ${p.label}`}, cases ${p.minFret} à ${p.maxFret}`;
 
 function renderControls() {
+  document.documentElement.dataset.look = state.look;
+  $('look').value = state.look;
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+
   $('roots').innerHTML = ROOTS.map(
     (r, i) => `<button data-root="${i}" class="${i === state.root ? 'on' : ''}">${r.name}</button>`,
   ).join('');
@@ -311,7 +316,7 @@ function renderChords(chord) {
       <div class="tone-row">${chord.notes
         .map(
           (n) => `<div class="tone" style="--c:${colorFor(n.label)}">
-            <b>${prettyInterval(n.label)}</b><span>${noteName(n.note)}</span>
+            <b class="fn">${prettyInterval(n.label)}</b><span>${noteName(n.note)}</span>
             <small>${prettyInterval(intervalBetween(keyRoot, n.note))} de la gamme</small></div>`,
         )
         .join('')}</div>
@@ -332,7 +337,7 @@ function fingerGuide(chord, voicing) {
       const notes = voicing.played.filter((n) => n.finger === f);
       if (!notes.length) return '';
       const what = notes
-        .map((n) => `<span style="color:${colorFor(n.label)}">${noteName(noteOf(n.label))} (${prettyInterval(n.label)})</span> sur ${STRING_NAMES[n.string]}`)
+        .map((n) => `<span class="fn" style="--c:${colorFor(n.label)}">${noteName(noteOf(n.label))} (${prettyInterval(n.label)})</span> sur ${STRING_NAMES[n.string]}`)
         .join(', ');
       const where = f === '0' ? '' : notes.length > 1 && f === '1' ? `barré case ${notes[0].fret} : ` : `case ${notes.map((n) => n.fret).join(' et ')} : `;
       return `<li><b>${fingerText(f)}</b><span>${FINGER_NAMES[f]}</span><span>${where}${what}</span></li>`;
@@ -389,7 +394,7 @@ function renderMemo() {
           (t) => `<li><button data-type="${t.id}" class="${current === t.id ? 'on' : ''}">
             <span class="sym">${t.symbol || 'maj'}</span>
             <span class="formula">${t.formula
-              .map((l) => `<i style="--c:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</i>`)
+              .map((l) => `<i class="fn" style="--c:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</i>`)
               .join('')}</span>
             <span class="tname">${t.name}</span></button></li>`,
         )
@@ -405,7 +410,7 @@ function renderIntervalTable() {
     ['b6', 8, 'Sixte mineure'], ['6', 9, 'Sixte majeure'], ['b7', 10, 'Septième mineure'], ['7', 11, 'Septième majeure'],
   ];
   $('intervalTable').innerHTML = `<table>${rows
-    .map(([l, s, n]) => `<tr><td style="color:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</td><td>${s} case${s > 1 ? 's' : ''}</td><td>${n}</td></tr>`)
+    .map(([l, s, n]) => `<tr><td><span class="fn" style="--c:${FUNCTION_COLORS[intervalFunction(l)]}">${prettyInterval(l)}</span></td><td>${s} case${s > 1 ? 's' : ''}</td><td>${n}</td></tr>`)
     .join('')}</table><p class="muted">Astuce : sur une même corde, une case = un demi-ton. La 9 = la 2 une octave plus haut, la 11 = la 4, la 13 = la 6.</p>`;
 }
 
@@ -595,6 +600,7 @@ $('progression').addEventListener('change', (e) => {
   set(prog ? { progression: prog.id, scale: prog.scale, system: 'caged', position: null, chord: null } : { progression: null });
 });
 $('colorByFunction').addEventListener('change', (e) => set({ colorByFunction: e.target.checked }));
+$('look').addEventListener('change', (e) => set({ look: e.target.value }));
 $('playScale').addEventListener('click', playScale);
 renderIntervalTable();
 
