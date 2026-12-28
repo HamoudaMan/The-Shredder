@@ -1,9 +1,9 @@
 // Tuner panel: microphone + pitch detection, standard and alternate tunings.
 import { TUNINGS, noteToMidi, prettyNote, centsOff, nearestString } from '../theory/tunings.js';
+import { ROOTS, noteName } from '../theory/notes.js';
 import { listen } from '../audio/pitch.js';
 import { playNote } from '../audio/guitar.js';
 
-const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const IN_TUNE = 5; // cents
 const median = (xs) => [...xs].sort((a, b) => a - b)[xs.length >> 1];
 
@@ -29,7 +29,7 @@ export function createTuner(root) {
     </div>
     <label class="control">
       <span class="control-label">Accordage</span>
-      <select data-tuning>${TUNINGS.map((t) => `<option value="${t.id}">${t.name} · ${t.notes.map(prettyNote).join(' ')}</option>`).join('')}</select>
+      <select data-tuning></select>
     </label>
     <p class="why" data-tip></p>
     <div class="tuner-display">
@@ -43,7 +43,13 @@ export function createTuner(root) {
 
   const $ = (sel) => root.querySelector(sel);
   const select = $('[data-tuning]');
-  select.value = tuningId;
+
+  /** Write the note names again, for example after a change of language. */
+  function refresh() {
+    select.innerHTML = TUNINGS.map((t) => `<option value="${t.id}">${t.name} · ${t.notes.map(prettyNote).join(' ')}</option>`).join('');
+    select.value = tuningId;
+    renderStrings();
+  }
 
   function renderStrings(active = null, ok = false) {
     $('[data-tip]').textContent = tuning().tip;
@@ -76,7 +82,7 @@ export function createTuner(root) {
     const note = tuning().notes[string];
     const cents = centsOff(f, noteToMidi(note));
     const ok = Math.abs(cents) < IN_TUNE;
-    const played = NAMES[((Math.round(12 * Math.log2(f / 440)) % 12) + 21) % 12];
+    const played = noteName(ROOTS[((Math.round(12 * Math.log2(f / 440)) % 12) + 21) % 12]);
     const semis = Math.round(Math.abs(cents) / 100);
 
     $('[data-note]').textContent = prettyNote(note);
@@ -137,6 +143,6 @@ export function createTuner(root) {
   const release = () => stop && toggleMic();
   document.addEventListener('visibilitychange', () => document.hidden && release());
 
-  renderStrings();
-  return { release };
+  refresh();
+  return { release, refresh };
 }

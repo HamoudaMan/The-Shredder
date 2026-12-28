@@ -39,8 +39,21 @@ export function accidentalSymbol(acc) {
   return acc > 0 ? '♯'.repeat(acc) : '♭'.repeat(-acc);
 }
 
+const LETTER_NAMES = { en: LETTERS, fr: ['Do', 'Ré', 'Mi', 'Fa', 'Sol', 'La', 'Si'] };
+let language = 'en';
+
+/** Write note and chord names in 'en' (C D E) or 'fr' (Do Ré Mi), everywhere in the app. */
+export function setNoteLanguage(lang) {
+  language = lang;
+}
+
 export function noteName(note) {
-  return LETTERS[note.letter] + accidentalSymbol(note.acc);
+  return LETTER_NAMES[language][note.letter] + accidentalSymbol(note.acc);
+}
+
+/** "Cm7", or "Do m7": the space avoids reading "Dom7" as a dominant. */
+export function chordName(root, symbol) {
+  return noteName(root) + (language === 'fr' && symbol ? ' ' : '') + symbol;
 }
 
 /**

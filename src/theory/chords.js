@@ -6,6 +6,7 @@ import {
   intervalLabel,
   transpose,
   noteName,
+  chordName,
   intervalBetween,
   mod12,
   pitchClass,
@@ -132,7 +133,7 @@ export function buildChord(root, labels, extra = {}) {
     rootName: noteName(root),
     labels,
     notes,
-    name: noteName(root) + symbol,
+    name: chordName(root, symbol),
     symbol,
     ...extra,
   };

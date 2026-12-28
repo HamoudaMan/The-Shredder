@@ -1,6 +1,7 @@
 // The Shredder: app state, UI wiring and rendering.
 import {
   ROOTS,
+  setNoteLanguage,
   noteName,
   intervalBetween,
   intervalFunction,
@@ -12,7 +13,8 @@ import {
 } from './theory/notes.js';
 import { SCALES, SCALE_ORDER } from './theory/scales.js';
 import { CHORD_TYPES, LEVELS, diatonicChords, chordFromType } from './theory/chords.js';
-import { scaleNotesOnNeck, notesOnNeck, scalePositions, cellKey } from './theory/fretboard.js';
+import { TUNING, scaleNotesOnNeck, notesOnNeck, scalePositions, cellKey } from './theory/fretboard.js';
+import { prettyNote } from './theory/tunings.js';
 import { STYLES, PROGRESSIONS } from './data/styles.js';
 import { METERS, STRUMS, STROKES, beatsPerBar, isUp, countLabel, resizeStrum } from './data/rhythm.js';
 import { findVoicings } from './theory/voicings.js';
@@ -45,6 +47,7 @@ const DEFAULT_STATE = {
   scale: 'minorPentatonic',
   look: 'epure', // see styles/themes.css
   labelMode: 'degree',
+  noteLanguage: 'en', // 'en' = C D E, 'fr' = Do Ré Mi
   colorByFunction: true,
   system: 'caged',
   position: null,
@@ -163,13 +166,13 @@ function colorFor(label) {
 }
 
 const FINGER_NAMES = { T: 'Pouce', 1: 'Index', 2: 'Majeur', 3: 'Annulaire', 4: 'Auriculaire', 0: 'À vide' };
-const STRING_NAMES = ['Mi grave', 'La', 'Ré', 'Sol', 'Si', 'Mi aigu'];
+const stringName = (s) => prettyNote(TUNING[s].name) + (s === 0 ? ' grave' : s === 5 ? ' aigu' : '');
 const fingerText = (f) => (f === 'T' ? 'P' : f === '0' ? '○' : f);
 
 function voicingMarkers(chord, voicing) {
   const noteOf = (label) => chord.notes.find((n) => n.label === label).note;
   return voicing.notes.map((n) => {
-    if (n.muted) return { string: n.string, fret: 0, midi: '', text: '×', color: 'transparent', style: 'muted', title: `${STRING_NAMES[n.string]} : ne pas jouer` };
+    if (n.muted) return { string: n.string, fret: 0, midi: '', text: '×', color: 'transparent', style: 'muted', title: `${stringName(n.string)} : ne pas jouer` };
     const note = noteOf(n.label);
     return {
       string: n.string,
@@ -253,10 +256,10 @@ function renderControls() {
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
 
   $('roots').innerHTML = ROOTS.map(
-    (r, i) => `<button data-root="${i}" class="${i === state.root ? 'on' : ''}">${r.name}</button>`,
+    (r, i) => `<button data-root="${i}" class="${i === state.root ? 'on' : ''}">${noteName(r)}</button>`,
   ).join('');
 
-  for (const id of ['labelMode', 'system', 'level']) {
+  for (const id of ['labelMode', 'noteLanguage', 'system', 'level']) {
     for (const b of $(id).querySelectorAll('button')) b.classList.toggle('on', b.dataset.value === state[id]);
   }
   $('colorByFunction').checked = state.colorByFunction;
@@ -345,13 +348,13 @@ function fingerGuide(chord, voicing) {
       const notes = voicing.played.filter((n) => n.finger === f);
       if (!notes.length) return '';
       const what = notes
-        .map((n) => `<span class="fn" style="--c:${colorFor(n.label)}">${noteName(noteOf(n.label))} (${prettyInterval(n.label)})</span> sur ${STRING_NAMES[n.string]}`)
+        .map((n) => `<span class="fn" style="--c:${colorFor(n.label)}">${noteName(noteOf(n.label))} (${prettyInterval(n.label)})</span> sur ${stringName(n.string)}`)
         .join(', ');
       const where = f === '0' ? '' : notes.length > 1 && f === '1' ? `barré case ${notes[0].fret} : ` : `case ${notes.map((n) => n.fret).join(' et ')} : `;
       return `<li><b>${fingerText(f)}</b><span>${FINGER_NAMES[f]}</span><span>${where}${what}</span></li>`;
     })
     .join('');
-  const muted = voicing.notes.filter((n) => n.muted).map((n) => STRING_NAMES[n.string]);
+  const muted = voicing.notes.filter((n) => n.muted).map((n) => stringName(n.string));
   return `<ul class="finger-guide">${rows}${
     muted.length ? `<li><b>×</b><span>Ne pas jouer</span><span>${muted.join(', ')}</span></li>` : ''
   }</ul>`;
@@ -372,7 +375,7 @@ function renderProgression() {
     </div>
     ${style ? `<p class="why">${style.tip}</p>` : ''}
     <label class="control">
-      <span class="control-label">Progression (dans la tonalité de ${ROOTS[state.root].name})</span>
+      <span class="control-label">Progression (dans la tonalité de ${noteName(ROOTS[state.root])})</span>
       <select id="progressionSelect">
         <option value="">Choisir une progression…</option>
         ${PROGRESSIONS.map((p) => `<option value="${p.id}" ${p.id === state.progression ? 'selected' : ''}>${p.name} · ${SCALES[p.scale].name}</option>`).join('')}
@@ -423,6 +426,7 @@ function renderIntervalTable() {
 }
 
 function render() {
+  setNoteLanguage(state.noteLanguage);
   const chord = selectedChord();
   renderControls();
   renderFretboard(chord);
@@ -714,13 +718,14 @@ $('look').addEventListener('change', (e) => set({ look: e.target.value }));
 $('playScale').addEventListener('click', playScale);
 renderIntervalTable();
 
-for (const id of ['labelMode', 'system', 'level']) {
+for (const id of ['labelMode', 'noteLanguage', 'system', 'level']) {
   $(id).addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
     const patch = { [id]: b.dataset.value };
     if (id === 'system') patch.position = null;
     set(patch);
+    if (id === 'noteLanguage') tuner.refresh();
   });
 }
 
