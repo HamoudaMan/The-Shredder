@@ -91,7 +91,7 @@
       <section class="panel train" aria-label="Métronome">
         <div class="panel-head">
           <h2>Métronome</h2>
-          <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="beats" id="beats" aria-hidden="true"></div>
         </div>
         <div class="control-row">
           <button class="action" id="train"></button>
@@ -99,10 +99,14 @@
             <label class="control-label" for="bpm">Tempo : <b id="bpmValue"></b> bpm</label>
             <div class="tempo-row">
               <button class="ghost-btn" data-bpm="-5" aria-label="5 bpm de moins">−5</button>
-              <input type="range" id="bpm" min="40" max="200" />
+              <input type="range" id="bpm" min="40" max="240" />
               <button class="ghost-btn" data-bpm="5" aria-label="5 bpm de plus">+5</button>
             </div>
           </div>
+          <label class="control">
+            <span class="control-label">Mesure</span>
+            <select id="meter"></select>
+          </label>
           <div class="control">
             <span class="control-label">Notes par clic</span>
             <div class="segmented" id="perBeat">

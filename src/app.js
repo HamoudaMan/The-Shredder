@@ -56,6 +56,7 @@ const DEFAULT_STATE = {
   style: null,
   progression: null,
   bpm: 75,
+  meter: '4/4',
   perBeat: 1, // scale notes per metronome click
   guide: true, // hear the scale notes while training
 };
@@ -79,7 +80,7 @@ function set(patch) {
   }
   render();
   // New shape or rhythm while training: count in again.
-  if (metronome.running() && ['root', 'scale', 'system', 'position', 'perBeat'].some((k) => k in patch)) metronome.start();
+  if (metronome.running() && ['root', 'scale', 'system', 'position', 'perBeat', 'meter'].some((k) => k in patch)) metronome.start();
 }
 
 // ---------- Derived data ----------
@@ -424,7 +425,17 @@ function render() {
 }
 
 // ---------- Training ----------
-const COUNT_IN = 4; // clicks before the first note
+// Accented clicks of each time signature: 7/8 is felt 2 + 2 + 3.
+const METERS = {
+  '2/4': [0],
+  '3/4': [0],
+  '4/4': [0],
+  '5/4': [0, 3],
+  '6/8': [0, 3],
+  '7/8': [0, 2, 4],
+  '12/8': [0, 3, 6, 9],
+};
+const beatsPerBar = () => parseInt(state.meter);
 
 const metronome = createMetronome(() => 60 / state.bpm / state.perBeat, trainStep);
 let wakeLock = null;
@@ -433,18 +444,19 @@ let wakeLock = null;
 function trainStep(step, delay) {
   const beat = Math.floor(step / state.perBeat);
   const onBeat = step % state.perBeat === 0;
-  if (onBeat) click(delay, beat % 4 === 0);
+  const inBar = beat % beatsPerBar();
+  if (onBeat) click(delay, inBar === 0 ? 2 : METERS[state.meter].includes(inBar) ? 1 : 0);
 
-  // Up the shape, then back down, in a loop.
+  // After one bar of count-in: up the shape, then back down, in a loop.
   const path = currentPosition()?.path || [];
   const loop = [...path, ...path.slice(1, -1).reverse()];
-  const i = step - COUNT_IN * state.perBeat;
+  const i = step - beatsPerBar() * state.perBeat;
   const note = i >= 0 && loop.length ? loop[i % loop.length] : null;
   if (note && state.guide) playNote(note.midi, delay, 0.6);
 
   setTimeout(() => {
     if (!metronome.running()) return;
-    if (onBeat) [...$('beats').children].forEach((dot, n) => dot.classList.toggle('on', n === beat % 4));
+    if (onBeat) [...$('beats').children].forEach((dot, n) => dot.classList.toggle('on', n === inBar));
     fretboard.highlight(note);
   }, delay * 1000);
 }
@@ -474,12 +486,15 @@ function stopTraining() {
 function renderTraining() {
   const position = currentPosition();
   $('train').textContent = metronome.running() ? '■ Stop' : '▶ Démarrer';
+  $('meter').value = state.meter;
+  if ($('beats').children.length !== beatsPerBar()) $('beats').innerHTML = '<i></i>'.repeat(beatsPerBar());
+  [...$('beats').children].forEach((dot, n) => dot.classList.toggle('accent', METERS[state.meter].includes(n)));
   $('bpm').value = state.bpm;
   $('bpmValue').textContent = state.bpm;
   $('guide').checked = state.guide;
   for (const b of $('perBeat').children) b.classList.toggle('on', Number(b.dataset.value) === state.perBeat);
   $('trainHint').textContent = position
-    ? `${positionName(position)} : après 4 clics, monte et redescends en suivant la note allumée.`
+    ? `${positionName(position)} : après une mesure de décompte, monte et redescends en suivant la note allumée.`
     : 'Métronome seul. Choisis une shape pour suivre ses notes sur le manche.';
 }
 
@@ -587,6 +602,8 @@ $('quickScale').addEventListener('click', (e) => {
   if (b) selectScale(b.dataset.value);
 });
 $('train').addEventListener('click', () => (metronome.running() ? stopTraining() : startTraining()));
+$('meter').innerHTML = Object.keys(METERS).map((m) => `<option>${m}</option>`).join('');
+$('meter').addEventListener('change', (e) => set({ meter: e.target.value }));
 $('bpm').addEventListener('input', (e) => set({ bpm: Number(e.target.value) }));
 $('perBeat').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -625,7 +642,7 @@ document.addEventListener('click', (e) => {
   } else if ('pos' in d) {
     set({ position: d.pos === '' ? null : Number(d.pos) });
     focusPosition();
-  } else if ('bpm' in d) set({ bpm: Math.min(200, Math.max(40, state.bpm + Number(d.bpm))) });
+  } else if ('bpm' in d) set({ bpm: Math.min(240, Math.max(40, state.bpm + Number(d.bpm))) });
   else if ('style' in d) {
     const style = STYLES.find((s) => s.id === d.style);
     const prog = style && PROGRESSIONS.find((p) => p.id === style.progression);

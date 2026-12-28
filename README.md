@@ -11,7 +11,7 @@ Interactive guitar fretboard to master scales, positions and chords through scal
 - Trois styles au choix, mémorisés : Épuré (par défaut), Papier (fond crème, manche en bois, notes pastel) et Néon (le look d'origine).
 - Interface épurée : le manche au centre, réglages secondaires repliés dans « Options d’affichage ».
 - Accès direct aux gammes majeure et mineure, et choix de la shape à afficher : shapes 1 à 5 (shape 1 = fondamentale la plus grave sur la corde de Mi grave) ou 3 notes par corde (gammes à 7 notes).
-- Entraînement au métronome (40–200 bpm, 1 à 3 notes par clic) : décompte de 4 clics, puis la shape monte et redescend en boucle, note par note sur le manche. Sans shape, métronome seul.
+- Entraînement au métronome (40–240 bpm, mesures 2/4 à 12/8 avec accents, 1 à 3 notes par clic) : une mesure de décompte, puis la shape monte et redescend en boucle, note par note sur le manche. Sans shape, métronome seul.
 - Accords de la gamme (triades → 11e) avec chiffrage romain ; un clic allume l'accord et montre les tensions disponibles.
 - Mémo des formules d'accords, avec le « pourquoi » de chaque accord.
 - Presets de styles (blues, jazz, pop, R&B, soul, trap soul, rock) avec progression jouable.
