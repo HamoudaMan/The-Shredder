@@ -19,6 +19,7 @@ import { chordsToMidi, download } from './export/midi.js';
 import { playNote, strum, sequence, click } from './audio/guitar.js';
 import { createMetronome } from './audio/metronome.js';
 import { createFretboard } from './ui/fretboard.js';
+import { createTuner } from './ui/tuner.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -653,3 +654,14 @@ document.addEventListener('click', (e) => {
   }
 });
 render();
+
+// ---------- Tuner ----------
+const tuner = createTuner($('tuner'));
+$('tunerToggle').addEventListener('click', () => {
+  const open = $('tuner').hidden;
+  $('tuner').hidden = !open;
+  $('tunerToggle').setAttribute('aria-expanded', open);
+  $('tunerToggle').classList.toggle('on', open);
+  if (open) stopTraining(); // the microphone would hear the clicks
+  else tuner.release();
+});

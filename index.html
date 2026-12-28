@@ -19,9 +19,12 @@
         <img src="assets/logo.svg" alt="" width="28" height="28" />
         <h1>The Shredder</h1>
       </div>
+      <button class="ghost-btn tuner-toggle" id="tunerToggle" aria-expanded="false" aria-controls="tuner">Accordeur</button>
     </header>
 
     <main>
+      <section class="panel tuner" id="tuner" aria-label="Accordeur" hidden></section>
+
       <section class="controls" aria-label="Réglages">
         <div class="chips roots" id="roots" role="group" aria-label="Tonalité"></div>
         <div class="control-row">
