@@ -14,9 +14,10 @@ import { SCALES, SCALE_ORDER } from './theory/scales.js';
 import { CHORD_TYPES, LEVELS, diatonicChords, chordFromType } from './theory/chords.js';
 import { scaleNotesOnNeck, notesOnNeck, scalePositions, cellKey } from './theory/fretboard.js';
 import { STYLES, PROGRESSIONS } from './data/styles.js';
+import { METERS, STRUMS, STROKES, beatsPerBar, isUp, countLabel, resizeStrum } from './data/rhythm.js';
 import { findVoicings } from './theory/voicings.js';
 import { chordsToMidi, download } from './export/midi.js';
-import { playNote, strum, sequence, click } from './audio/guitar.js';
+import { playNote, strum, strumStroke, sequence, click } from './audio/guitar.js';
 import { createMetronome } from './audio/metronome.js';
 import { createFretboard } from './ui/fretboard.js';
 import { createTuner } from './ui/tuner.js';
@@ -55,6 +56,9 @@ const DEFAULT_STATE = {
   voicingTarget: 5, // fret the chosen voicing should stay close to
   style: null,
   progression: null,
+  training: 'scale', // 'scale' = metronome with the scale shape, 'strum' = right-hand patterns
+  strum: 'folk', // a preset of data/rhythm.js, or 'mine'
+  myStrum: { meter: '4/4', perBeat: 2, pattern: 'x.x.x.x.' },
   bpm: 75,
   meter: '4/4',
   perBeat: 1, // scale notes per metronome click
@@ -71,6 +75,7 @@ const state = { ...DEFAULT_STATE, ...loadSaved() };
 if (!SCALES[state.scale] || (state.style && !STYLES.some((s) => s.id === state.style))) Object.assign(state, DEFAULT_STATE);
 
 function set(patch) {
+  const before = trainingKey();
   Object.assign(state, patch);
   const { chord, ...saved } = state;
   try {
@@ -80,7 +85,7 @@ function set(patch) {
   }
   render();
   // New shape or rhythm while training: count in again.
-  if (metronome.running() && ['root', 'scale', 'system', 'position', 'perBeat', 'meter'].some((k) => k in patch)) metronome.start();
+  if (metronome.running() && trainingKey() !== before) metronome.start();
 }
 
 // ---------- Derived data ----------
@@ -126,11 +131,12 @@ let lastVoicingFret = null; // where the last voicing was, to move smoothly to t
 
 /** Select a chord and play it, staying near the previous voicing. */
 function selectChord(ref) {
-  stopTraining();
+  const strumming = metronome.running() && state.training === 'strum';
+  if (!strumming) stopTraining();
   const position = currentPosition();
   const target = lastVoicingFret ?? (position ? (position.minFret + position.maxFret) / 2 : 5);
   set({ chord: ref, voicingIndex: 0, voicingTarget: target });
-  playChord();
+  if (!strumming) playChord(); // the next stroke plays the new chord
 }
 
 function playChord() {
@@ -425,45 +431,79 @@ function render() {
 }
 
 // ---------- Training ----------
-// Accented clicks of each time signature: 7/8 is felt 2 + 2 + 3.
-const METERS = {
-  '2/4': [0],
-  '3/4': [0],
-  '4/4': [0],
-  '5/4': [0, 3],
-  '6/8': [0, 3],
-  '7/8': [0, 2, 4],
-  '12/8': [0, 3, 6, 9],
-};
-const beatsPerBar = () => parseInt(state.meter);
+/** The chosen strumming pattern: a preset, or the player's own. */
+const currentStrum = () => STRUMS.find((s) => s.id === state.strum) || state.myStrum;
+/** What the metronome counts now: { meter, perBeat }, plus the pattern when strumming. */
+const rhythm = () => (state.training === 'strum' ? currentStrum() : state);
+const strumChord = () => selectedChord() || familyChords()[0];
 
-const metronome = createMetronome(() => 60 / state.bpm / state.perBeat, trainStep);
+/** Change the meter or the subdivision. In strumming mode, only the player's own pattern can change. */
+function setRhythm(patch) {
+  if (state.training === 'scale') set(patch);
+  else set({ myStrum: resizeStrum(state.myStrum, patch) });
+}
+
+/** When this changes while training, we count in again. */
+const trainingKey = () => {
+  const { meter, perBeat } = rhythm();
+  const what = state.training === 'strum' ? [state.strum] : [state.root, state.scale, state.system, state.position];
+  return [state.training, meter, perBeat, ...what].join();
+};
+
+const metronome = createMetronome(() => 60 / state.bpm / rhythm().perBeat, trainStep);
 let wakeLock = null;
 
-/** One step = one scale note. The click falls on the first step of each beat. */
+/** One step = one scale note or one strum. The click falls on the first step of each beat. */
 function trainStep(step, delay) {
-  const beat = Math.floor(step / state.perBeat);
-  const onBeat = step % state.perBeat === 0;
-  const inBar = beat % beatsPerBar();
-  if (onBeat) click(delay, inBar === 0 ? 2 : METERS[state.meter].includes(inBar) ? 1 : 0);
+  const { meter, perBeat } = rhythm();
+  const beats = beatsPerBar(meter);
+  const beat = Math.floor(step / perBeat) % beats;
+  const onBeat = step % perBeat === 0;
+  if (onBeat) click(delay, beat === 0 ? 2 : METERS[meter].includes(beat) ? 1 : 0);
 
-  // After one bar of count-in: up the shape, then back down, in a loop.
-  const path = currentPosition()?.path || [];
-  const loop = [...path, ...path.slice(1, -1).reverse()];
-  const i = step - beatsPerBar() * state.perBeat;
-  const note = i >= 0 && loop.length ? loop[i % loop.length] : null;
+  const i = step - beats * perBeat; // the first bar is the count-in
+  const strumming = state.training === 'strum';
+  const note = i >= 0 && !strumming ? scaleNoteAt(i) : null;
   if (note && state.guide) playNote(note.midi, delay, 0.6);
+  if (i >= 0 && strumming && state.guide) playStroke(i, delay);
 
   setTimeout(() => {
     if (!metronome.running()) return;
-    if (onBeat) [...$('beats').children].forEach((dot, n) => dot.classList.toggle('on', n === inBar));
+    if (onBeat) [...$('beats').children].forEach((dot, n) => dot.classList.toggle('on', n === beat));
     fretboard.highlight(note);
+    if (strumming) highlightStroke(step % (beats * perBeat));
   }, delay * 1000);
+}
+
+/** Up the shape, then back down, in a loop. */
+function scaleNoteAt(i) {
+  const path = currentPosition()?.path || [];
+  const loop = [...path, ...path.slice(1, -1).reverse()];
+  return loop.length ? loop[i % loop.length] : null;
+}
+
+function playStroke(i, delay) {
+  const { pattern, ...r } = currentStrum();
+  const n = i % pattern.length;
+  if (pattern[n] === '.') return;
+  let gap = 1; // the chord rings until the next stroke
+  while (pattern[(n + gap) % pattern.length] === '.') gap++;
+  const chord = strumChord();
+  const v = currentVoicing(chord) || voicingsFor(chord)[0];
+  const midis = v ? v.played.map((s) => s.midi) : chordVoicing(chord);
+  strumStroke(midis, pattern[n], isUp(n, r), delay, (gap * 60) / state.bpm / r.perBeat);
+}
+
+function highlightStroke(n) {
+  $('strumGrid').querySelector('.now')?.classList.remove('now');
+  if (n !== null) $('strumGrid').querySelector(`[data-stroke="${n}"]`)?.classList.add('now');
 }
 
 function startTraining() {
   stopProgression();
-  set({ chord: null });
+  // Strumming shows the chord to hold; the scale needs the neck for its own notes.
+  if (state.training === 'scale') set({ chord: null });
+  else if (!selectedChord()) set({ chord: { kind: 'diatonic', degree: familyChords()[0].degreeLabel } });
   metronome.start();
   renderTraining();
   // Keep the phone screen on while both hands are on the guitar.
@@ -484,18 +524,50 @@ function stopTraining() {
 }
 
 function renderTraining() {
-  const position = currentPosition();
+  const { meter, perBeat } = rhythm();
+  const strumming = state.training === 'strum';
+  const preset = strumming && currentStrum() !== state.myStrum;
   $('train').textContent = metronome.running() ? '■ Stop' : '▶ Démarrer';
-  $('meter').value = state.meter;
-  if ($('beats').children.length !== beatsPerBar()) $('beats').innerHTML = '<i></i>'.repeat(beatsPerBar());
-  [...$('beats').children].forEach((dot, n) => dot.classList.toggle('accent', METERS[state.meter].includes(n)));
+  for (const b of $('training').children) b.classList.toggle('on', b.dataset.value === state.training);
+  $('meter').value = meter;
+  $('meter').disabled = preset;
+  if ($('beats').children.length !== beatsPerBar(meter)) $('beats').innerHTML = '<i></i>'.repeat(beatsPerBar(meter));
+  [...$('beats').children].forEach((dot, n) => dot.classList.toggle('accent', METERS[meter].includes(n)));
   $('bpm').value = state.bpm;
   $('bpmValue').textContent = state.bpm;
   $('guide').checked = state.guide;
-  for (const b of $('perBeat').children) b.classList.toggle('on', Number(b.dataset.value) === state.perBeat);
+  $('perBeatLabel').textContent = strumming ? 'Coups par clic' : 'Notes par clic';
+  for (const b of $('perBeat').children) {
+    b.classList.toggle('on', Number(b.dataset.value) === perBeat);
+    b.disabled = preset;
+  }
+  $('strumming').hidden = !strumming;
+  if (strumming) return renderStrum(preset);
+  const position = currentPosition();
   $('trainHint').textContent = position
     ? `${positionName(position)} : après une mesure de décompte, monte et redescends en suivant la note allumée.`
     : 'Métronome seul. Choisis une shape pour suivre ses notes sur le manche.';
+}
+
+const STROKE_NAMES = { '.': 'sans toucher', x: 'joué', X: 'accent', m: 'étouffé' };
+
+function renderStrum(preset) {
+  const { pattern, ...r } = currentStrum();
+  const playing = $('strumGrid').querySelector('.now')?.dataset.stroke;
+  const cell = (c, i) => {
+    const up = isUp(i, r);
+    const kind = { '.': 'rest', X: 'accent', m: 'mute' }[c] || '';
+    return `<button data-stroke="${i}" class="${kind}" ${preset ? 'disabled' : ''} aria-label="${countLabel(i, r.perBeat)}, ${up ? 'haut' : 'bas'}, ${STROKE_NAMES[c]}">
+      <b>${c === 'm' ? '×' : up ? '↑' : '↓'}</b><small>${countLabel(i, r.perBeat)}</small></button>`;
+  };
+  const cells = [...pattern].map(cell);
+  $('strum').value = preset ? state.strum : 'mine';
+  $('strumGrid').innerHTML = Array.from({ length: beatsPerBar(r.meter) }, (_, b) => `<div>${cells.slice(b * r.perBeat, (b + 1) * r.perBeat).join('')}</div>`).join('');
+  if (metronome.running() && playing) highlightStroke(playing);
+  $('strumHelp').textContent = preset
+    ? 'Garde la main en mouvement : flèche pâle = tu passes sans toucher les cordes, case pleine = accent, × = cordes étouffées. Pour écrire un autre rythme, choisis « Mon rythme ».'
+    : 'Touche une case pour changer le coup : sans toucher, joué, accent, étouffé. Ton rythme reste enregistré.';
+  $('trainHint').textContent = `Accord joué : ${strumChord().name}. Touche un accord plus bas pour en changer, même pendant que ça tourne.`;
 }
 
 // ---------- Sound helpers ----------
@@ -541,6 +613,7 @@ function togglePlayProgression() {
     playing = null;
     return render();
   }
+  stopTraining();
   const chords = progressionChords(currentProgression());
   let i = 0;
   const step = () => {
@@ -603,11 +676,27 @@ $('quickScale').addEventListener('click', (e) => {
 });
 $('train').addEventListener('click', () => (metronome.running() ? stopTraining() : startTraining()));
 $('meter').innerHTML = Object.keys(METERS).map((m) => `<option>${m}</option>`).join('');
-$('meter').addEventListener('change', (e) => set({ meter: e.target.value }));
+$('meter').addEventListener('change', (e) => setRhythm({ meter: e.target.value }));
 $('bpm').addEventListener('input', (e) => set({ bpm: Number(e.target.value) }));
 $('perBeat').addEventListener('click', (e) => {
   const b = e.target.closest('button');
-  if (b) set({ perBeat: Number(b.dataset.value) });
+  if (b) setRhythm({ perBeat: Number(b.dataset.value) });
+});
+$('training').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  stopTraining();
+  set({ training: b.dataset.value });
+});
+$('strum').innerHTML = `${STRUMS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}<option value="mine">Mon rythme</option>`;
+$('strum').addEventListener('change', (e) => set({ strum: e.target.value }));
+$('strumGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const pattern = [...state.myStrum.pattern];
+  const i = Number(b.dataset.stroke);
+  pattern[i] = STROKES[(STROKES.indexOf(pattern[i]) + 1) % STROKES.length];
+  set({ myStrum: { ...state.myStrum, pattern: pattern.join('') } });
 });
 $('guide').addEventListener('change', (e) => set({ guide: e.target.checked }));
 $('progression').addEventListener('change', (e) => {

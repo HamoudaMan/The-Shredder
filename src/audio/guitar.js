@@ -56,15 +56,20 @@ function pluckBuffer(midi) {
   return buffer;
 }
 
-/** Play one note. `when` is a delay in seconds. */
-export function playNote(midi, when = 0, gain = 0.8) {
+/** Play one note. `when` is a delay in seconds. The note is damped after `length` seconds. */
+export function playNote(midi, when = 0, gain = 0.8, length = Infinity) {
   const ac = audio();
   const src = ac.createBufferSource();
   src.buffer = pluckBuffer(midi);
   const g = ac.createGain();
   g.gain.value = gain;
   src.connect(g).connect(master);
-  src.start(ac.currentTime + when);
+  const t = ac.currentTime + when;
+  src.start(t);
+  if (length < src.buffer.duration) {
+    g.gain.setTargetAtTime(0, t + length, 0.01);
+    src.stop(t + length + 0.08);
+  }
 }
 
 /** Current time of the audio clock, in seconds. */
@@ -89,6 +94,14 @@ export function click(when = 0, level = 0) {
 export function strum(midis, spacing = 0.035) {
   const sorted = [...midis].sort((a, b) => a - b);
   sorted.forEach((m, i) => playNote(m, i * spacing, 0.6));
+}
+
+/** One stroke of the right hand, damped after `length` seconds. stroke: 'x', 'X' (accent) or 'm' (muted). */
+export function strumStroke(midis, stroke, up, when, length) {
+  const strings = [...midis].sort((a, b) => a - b);
+  const played = up ? strings.reverse().slice(0, 4) : strings; // an upstroke mostly catches the high strings
+  const gain = { x: 0.4, X: 0.65, m: 0.45 }[stroke];
+  played.forEach((m, i) => playNote(m, when + i * 0.008, gain, stroke === 'm' ? 0.03 : length));
 }
 
 /** Play notes one after another (scales, arpeggios). */
