@@ -1,5 +1,12 @@
 // Plucked-string sound with the Karplus-Strong algorithm (no samples needed).
 let ctx = null;
+
+/** iOS mutes web audio when the phone is on silent, unless the page says it plays media (iOS 17+). */
+export function setAudioSession(type) {
+  if (navigator.audioSession) navigator.audioSession.type = type;
+}
+setAudioSession('playback');
+
 let master = null;
 const cache = new Map();
 
@@ -11,7 +18,7 @@ function audio() {
     const comp = ctx.createDynamicsCompressor();
     master.connect(comp).connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') ctx.resume(); // also 'interrupted' on iOS, after a call for example
   return ctx;
 }
 
@@ -63,14 +70,15 @@ export function playNote(midi, when = 0, gain = 0.8) {
 /** Current time of the audio clock, in seconds. */
 export const now = () => audio().currentTime;
 
-/** Metronome click, higher on the accent. `when` is a delay in seconds. */
-export function click(when = 0, accent = false) {
+/** Metronome click. level: 2 = first beat, 1 = other accent, 0 = normal. `when` is a delay in seconds. */
+export function click(when = 0, level = 0) {
   const ac = audio();
   const t = ac.currentTime + when;
   const osc = ac.createOscillator();
   const g = ac.createGain();
-  osc.frequency.value = accent ? 1760 : 1175;
-  g.gain.setValueAtTime(accent ? 1 : 0.6, t);
+  osc.type = 'square'; // cuts through on a phone speaker
+  osc.frequency.value = [1200, 1500, 2000][level];
+  g.gain.setValueAtTime([0.7, 0.9, 1.1][level], t);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
   osc.connect(g).connect(master);
   osc.start(t);

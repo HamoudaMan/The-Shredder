@@ -1,6 +1,8 @@
 // Pitch detection with the McLeod method (normalized autocorrelation).
 // Good for a guitar: fast, and rarely fooled into an octave error.
 
+import { setAudioSession } from './guitar.js';
+
 /**
  * Fundamental frequency of `buf` (Float32Array of samples), or null if there is
  * no clear note (silence or noise).
@@ -52,6 +54,7 @@ export async function listen(onPitch) {
   // Create and resume the context before any await, while the tap still counts (iOS).
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   ctx.resume();
+  setAudioSession('play-and-record');
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -59,6 +62,7 @@ export async function listen(onPitch) {
     });
   } catch (err) {
     ctx.close();
+    setAudioSession('playback');
     throw err;
   }
   const analyser = ctx.createAnalyser();
@@ -73,5 +77,6 @@ export async function listen(onPitch) {
     clearInterval(timer);
     stream.getTracks().forEach((t) => t.stop());
     ctx.close();
+    setAudioSession('playback');
   };
 }
